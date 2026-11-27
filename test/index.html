@@ -4560,7 +4560,7 @@
   function buildFindDriverLegLine(order, direction, carStr, amountVal){
     var o = order || {};
     var dateStr = fmtMD(o.date || '');
-    var timeStr = fmtTimeAmPm(o.pickupTime || '');
+    var timeStr = fmtTimeAmPm(o.pickupTime || (direction === '接機' ? (o.flightArrTime || '') : '') || '');   // 2026-11-26 Nicole：官網接機單沒有上車時間，找司機改帶航班抵達時間
     // 送機司機不需要知道客人的班機（司機只要準時到府接客人去機場）；接機才
     // 要看班機號，才能配合航班狀況調整到場時間，所以只有接機才顯示班機號。
     var flight = direction === '接機' ? (o.flightNo || '').trim() : '';
