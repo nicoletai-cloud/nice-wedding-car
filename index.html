@@ -8530,7 +8530,7 @@
       otherAirport: o.otherAirport || '', contactName: o.contactName || '', contactPhone: o.contactPhone || '', contactPhone2: o.contactPhone2 || '',
       pickupAddr: o.pickupAddr || '', dropoffAddr: o.dropoffAddr || '', pickupFullAddr: o.pickupFullAddr || '', dropoffFullAddr: o.dropoffFullAddr || '',
       extraStopChk: !!o.extraStopChk, extraStopAddr: o.extraStopAddr || '', pax: o.pax || '', luggageCount: o.luggageCount || '', luggageSize: o.luggageSize || '',
-      note: o.note || '', addrNote: o.addrNote || '', custSource: o.custSource || '', custSourceName: o.custSourceName || '', custNote: o.custNote || '',
+      note: o.note || '', addrNote: o.addrNote || '', custSource: o.custSource || '', custSourceName: o.custSourceName || '', custNote: o.custNote || '', ibUid: o.ibUid || '',   /* 2026-11-29 客人聊天帳號一起傳給機器人 */
       amount: (typeof o.amount === 'number') ? o.amount : null,
       driverName: o.driverName || (d ? d.name : ''), driverPhone: o.driverPhone || (d ? d.phone : ''),
       driverCar: o.driverCar || (d ? d.car : ''), driverPlate: o.driverPlate || (d ? d.plate : ''),
@@ -8607,7 +8607,7 @@
     var o = {};
     ['id','savedAt','svcType','date','pickupTime','flightNo','terminal','flightDepTime','flightArrTime','otherAirport',
      'contactName','contactPhone','contactPhone2','pickupAddr','dropoffAddr','pickupFullAddr','dropoffFullAddr','extraStopAddr','pax','luggageCount',
-     'note','custSource','custSourceName','custNote','driverName','driverPhone','driverCar','driverPlate','formalNo','quoteNo'].forEach(function(k){ o[k] = (b[k] == null ? '' : String(b[k])); });
+     'note','custSource','custSourceName','custNote','driverName','driverPhone','driverCar','driverPlate','formalNo','quoteNo','ibUid'].forEach(function(k){ o[k] = (b[k] == null ? '' : String(b[k])); });
     o.extraStopChk = !!b.extraStopChk;
     o.fixedPickup = !!b.fixedPickup;
     o.amount = (typeof b.amount === 'number') ? b.amount : null;
