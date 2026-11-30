@@ -6380,6 +6380,11 @@
     var shift = 0;
     if (pickup && svc === '送機' && dep && pickup > dep) shift = -1;
     else if (pickup && svc === '接機' && arr && pickup < arr) shift = 1;
+    // 2026-11-29 Nicole：接機航班起飛時間比抵達時間晚＝隔天才抵達台灣（例：BR326 22:35 起飛、05:05 抵達），用車日期要填抵達那天
+    if (!shift && svc === '接機' && dep && arr && arr < dep){
+      el.textContent = '⚠️ 航班 ' + dep + ' 起飛、' + arr + ' 抵達＝隔天才到台灣：用車日期要填台灣抵達那天' + (date ? '（目前填 ' + shiftIsoDate(date, 0) + '，若這是起飛日，應改成 ' + shiftIsoDate(date, 1) + '）' : '') + '。';
+      el.style.display = ''; return;
+    }
     if (!shift){ el.style.display = 'none'; el.textContent = ''; return; }
     var realDate = shiftIsoDate(date, shift);
     el.textContent = '⚠️ 上車時間 ' + pickup + ' 跨午夜：實際上車日期是' + (realDate ? ' ' + realDate : '') + '（' + (shift < 0 ? '航班前一天' : '航班隔天') + '），請確認用車日期。';
