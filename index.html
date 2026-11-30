@@ -1121,6 +1121,7 @@
           <div class="field">
             <label for="dCustNote">客人備註（只有自己看得到，不會出現在行程單）</label>
             <input type="text" id="dCustNote" placeholder="例如：王經理的朋友、阿明介紹、台積電">
+            <div id="dTaxHint" class="hint" hidden></div>
           </div>
           <div class="check-row" hidden style="display:none !important">
             <input type="checkbox" id="dIsKnownCustomer" checked>
@@ -1570,6 +1571,7 @@
           <div class="field">
             <label for="qCustNote">客人備註（只有自己看得到，不會出現在報價單）</label>
             <input type="text" id="qCustNote" placeholder="例如：王經理的朋友、阿明介紹、台積電">
+            <div id="qTaxHint" class="hint" hidden></div>
           </div>
           <div class="field" id="qAddrField">
             <label>客人地址（可存多個，報價的上下車地區可直接點選）</label>
@@ -9831,8 +9833,24 @@
       var ep = String(e.phone || '').replace(/\D/g, '');
       return e.note && (p ? ep === p : (String(e.sourceName || '').trim() || String(e.name || '').trim()) === n);
     });
-    return hit ? hit.note : '';
+    return hit ? taxStripPick(hit.note) : '';
   }
+  /* 2026-11-30 Nicole：同一位客人有多個統編（例：美齡 億兆好／香港商成冠），每次預約確認都要問這次開哪一個。
+     客人備註寫「統編清單：公司A 12345678／公司B 87654321」；選了之後備註前面加「本次開：公司 統編」 */
+  function taxStripPick(n){ return String(n || '').replace(/^本次開：[^｜]*｜\s*/, ''); }
+  function taxList(n){ n = taxStripPick(n); var out = [], seen = {}; var m = n.match(/統編清單[:：]([^（(]*)/); var src = m ? m[1] : n;
+    src.split(/[／\/、；;]/).forEach(function(part){ var t = part.replace(/統編/g, ' ').trim(); var mm = t.match(/^(.*?)\s*(\d{8})\s*$/); if (mm && !seen[mm[2]]){ seen[mm[2]] = 1; out.push({ name: mm[1].trim(), no: mm[2] }); } });
+    return out; }
+  function taxPickOf(n){ var m = String(n || '').match(/^本次開：([^｜]*)｜/); return m ? m[1].trim() : ''; }
+  function taxHintDraw(pre){ var box = document.getElementById(pre + 'CustNote'), h = document.getElementById(pre + 'TaxHint'); if (!box || !h) return;
+    var v = box.value, L = taxList(v); if (L.length < 2){ if (!h.hidden){ h.hidden = true; h.innerHTML = ''; } return; }
+    var pick = taxPickOf(v), key = v; if (h.dataset.k === key) return; h.dataset.k = key; h.hidden = false;
+    h.innerHTML = (pick ? '<b>本次開：' + escapeHtml(pick) + '</b>' : '<b style="color:#B4442E">這位客人有 ' + L.length + ' 個統編，預約確認時要問這次開哪一個</b>') + '<br>' +
+      L.map(function(t){ return '<button type="button" class="btn sm" data-taxpick="' + pre + '|' + t.no + '" style="margin:4px 6px 0 0">本次開 ' + escapeHtml(t.name) + ' ' + t.no + '</button>'; }).join(''); }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-taxpick]'); if (!b) return; e.preventDefault();
+    var a = b.dataset.taxpick.split('|'), box = document.getElementById(a[0] + 'CustNote'); if (!box) return; var t = taxList(box.value).find(function(x){ return x.no === a[1]; }); if (!t) return;
+    box.value = '本次開：' + t.name + ' 統編 ' + t.no + '｜' + taxStripPick(box.value); box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true })); taxHintDraw(a[0]); });
+  setInterval(function(){ try { taxHintDraw('q'); taxHintDraw('d'); } catch(_){} }, 800);
   [['q', 'qCustPhone', 'qCustSourceName', 'qCustName'], ['d', 'dContactPhone', 'dCustSourceName', 'dContactName']].forEach(function(f){
     [f[1], f[2], f[3]].forEach(function(id){
       var el = document.getElementById(id); if (!el) return;
