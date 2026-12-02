@@ -9779,7 +9779,7 @@
       }).sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); }).slice(0, 20);
       box.innerHTML = shown.length ? shown.map(function(r, i){
         return '<button type="button" data-i="' + i + '"' + (i === active ? ' class="on"' : '') + '>' + (r.type === 'q' ? '📝 報價 ' : r.type === 'w' ? '🌐 官網待付款 ' : '🚗 ') + (r.no ? '<span class="hit">' + escapeHtml(r.no) + '</span> ' : '') + escapeHtml(r.name) + '<small>' + escapeHtml(r.sub) + '</small></button>';
-      }).join('') : '<div class="empty">找不到相關的報價或訂單</div>';
+      }).join('') : '<div class="empty">找不到相關的報價或訂單<br><a href="https://nicoletai-cloud.github.io/nice-wedding-procession/?kw=' + encodeURIComponent(input.value.trim()) + '" style="display:inline-block;margin-top:6px;color:#A7804F;font-weight:600">到禮車系統搜尋「' + escapeHtml(input.value.trim()) + '」</a></div>';   /* 2026-12-02 Nicole：Q-NWQY-1 是禮車報價，機場系統搜不到 → 直接帶去禮車系統 */
       box.hidden = false;
     }
     function open(r){
