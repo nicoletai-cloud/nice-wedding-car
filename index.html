@@ -6651,7 +6651,11 @@
     // 「附上刷卡付款連結」——刷卡有手續費，客人習慣匯款的話可以只附匯款資訊，
     // 不用把刷卡連結也貼給客人。
     var plk = null, cashq = false; try { cashq = !isMonthlyChoice() && qCash(); if (!isMonthlyChoice() && !cashq && els.paylinkCard) plk = paylinkMap()[paylinkRef()]; } catch (e) {}
-    if (compQ){ lines.push(''); lines.push(({ en: 'Your driver and vehicle details will be sent the day before.' })[currentQuoteLang] || '出發前一天會提供車輛資訊及司機聯絡方式'); return lines.join('\n'); }   // 2026-11-01 招待：不附收據／發票說明、付款連結
+    // 2026-12-06 Nicole：明天就出車＝今天就會給司機資料，不寫「出發前一天」；當天出車寫「稍後」
+    var soonDays = (function(){ var ds = legs.map(function(l){ return l.date || ''; }).filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort(); if (!ds.length) return 9; return Math.round((new Date(ds[0] + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5); })();
+    function soonFix(t){ if (soonDays > 1) return t; var tod = soonDays === 1;
+      return String(t || '').replace(/出發前一天會提供/g, tod ? '今天會提供' : '稍後會提供').replace(/will be sent the day before\.?/g, tod ? 'will be sent later today.' : 'will be sent shortly.').replace(/will be provided the day before your trip/g, tod ? 'will be provided later today' : 'will be provided shortly').replace(/ご利用前日に/g, tod ? '本日中に' : 'まもなく'); }
+    if (compQ){ lines.push(''); lines.push(soonFix(({ en: 'Your driver and vehicle details will be sent the day before.' })[currentQuoteLang] || '出發前一天會提供車輛資訊及司機聯絡方式')); return lines.join('\n'); }   // 2026-11-01 招待：不附收據／發票說明、付款連結
     // 收據／發票說明在前；付款資訊（付款連結訊息／收現／月結）一律放在最後
     var noticeText = currentQuoteLang === 'zh-TW' ? els.qNoticeBlock.value.trim() : (NOTICE_BLOCK_I18N[currentQuoteLang] || '');
     // 2026-11-06 Nicole：月結的不要「如需收據或三聯式發票…」那句（月底統一請款），其餘說明照留
@@ -6660,7 +6664,7 @@
       // 「（費用需另+5%營業稅）」這類括號補充接在上一行後面，不另起一行
       noticeText = noticeText.replace(/\n+\s*(?=[（(])/g, '');
       lines.push('');
-      lines.push(noticeText);
+      lines.push(soonFix(noticeText));
     }
     var enq = currentQuoteLang && currentQuoteLang.indexOf('zh') !== 0;
     if (cashq){ lines.push(''); lines.push(enq ? 'Payment: cash to the driver on the day.' : '付款方式：當天以現金支付給司機'); }
