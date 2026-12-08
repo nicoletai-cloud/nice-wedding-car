@@ -1696,6 +1696,7 @@
           <div class="field" style="margin-bottom:0;">
             <div class="check-row"><input type="checkbox" id="qCashPay"><label for="qCashPay" style="margin:0;">收現（司機現場收現金，不給付款連結）</label></div>
             <div class="check-row"><input type="checkbox" id="qAtmOnly"><label for="qAtmOnly" style="margin:0;">只給匯款（付款連結只有 ATM 轉帳，不給刷卡）</label></div>
+            <div class="check-row"><input type="checkbox" id="qBankDirect"><label for="qBankDirect" style="margin:0;">只給匯款帳號（報價直接附上方選的收款帳號，不產生付款連結；客人匯款後手動標記已收款）</label></div>
             <div class="check-row" style="margin-bottom:0;"><input type="checkbox" id="qOverseasPay"><label for="qOverseasPay" style="margin:0;">海外付款（只給 PayPal）</label></div>
             <div hidden><input type="checkbox" id="qShowBankInfo" checked><input type="checkbox" id="qShowCardLink" checked></div>
           </div>
@@ -3500,7 +3501,7 @@
     ['qCustSourceName','qCustName','qCustPhone','qCustNote','qFoundVia','qRiderName','qRiderPhone'].forEach(function(k){ var e = els[k] || document.getElementById(k); if (e) e.value = ''; });
     els.quoteLegsContainer.innerHTML = '';
     addQuoteLegRow({});
-    [els.qRoundTrip, els.qFriends, els.qWedding, els.qManager, els.qComp, els.qInvoice, document.getElementById('qEsim'), document.getElementById('qCashPay'), document.getElementById('qOverseasPay'), document.getElementById('qAtmOnly')].forEach(function(e){ if (e) e.checked = false; });
+    [els.qRoundTrip, els.qFriends, els.qWedding, els.qManager, els.qComp, els.qInvoice, document.getElementById('qEsim'), document.getElementById('qCashPay'), document.getElementById('qOverseasPay'), document.getElementById('qAtmOnly'), document.getElementById('qBankDirect')].forEach(function(e){ if (e) e.checked = false; });
     currentQuoteId = null; currentQuoteNo = ''; currentQuoteFormalNo = ''; requotePrev = ''; currentQuoteKey = ''; currentQuoteFlags = {}; currentQuoteIbUid = '';
     currentPaymentReceiptNo = ''; currentPaymentConfirmedAt = ''; roundTripManual = false;
     if (document.getElementById('qRcptReq')) document.getElementById('qRcptReq').value = '';
@@ -6662,7 +6663,7 @@
     // 匯款資訊、刷卡連結是否附上，看這筆報價自己勾選的「附上匯款資訊」／
     // 「附上刷卡付款連結」——刷卡有手續費，客人習慣匯款的話可以只附匯款資訊，
     // 不用把刷卡連結也貼給客人。
-    var plk = null, cashq = false; try { cashq = !isMonthlyChoice() && qCash(); if (!isMonthlyChoice() && !cashq && els.paylinkCard) plk = paylinkMap()[paylinkRef()]; } catch (e) {}
+    var plk = null, cashq = false, bankq = false; try { cashq = !isMonthlyChoice() && qCash(); bankq = !isMonthlyChoice() && !cashq && qBankDirect(); if (!isMonthlyChoice() && !cashq && !bankq && els.paylinkCard) plk = paylinkMap()[paylinkRef()]; } catch (e) {}
     // 2026-12-06 Nicole：明天就出車＝今天就會給司機資料，不寫「出發前一天」；當天出車寫「稍後」
     var soonDays = (function(){ var ds = legs.map(function(l){ return l.date || ''; }).filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort(); if (!ds.length) return 9; return Math.round((new Date(ds[0] + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5); })();
     function soonFix(t){ if (soonDays > 1) return t; var tod = soonDays === 1;
@@ -6680,6 +6681,7 @@
     }
     var enq = currentQuoteLang && currentQuoteLang.indexOf('zh') !== 0;
     if (cashq){ lines.push(''); lines.push(enq ? 'Payment: cash to the driver on the day.' : '付款方式：當天以現金支付給司機'); }
+    else if (bankq){ var bankDirectText = selectedBankBlockText(currentQuoteLang); if (bankDirectText){ lines.push(''); lines.push(bankDirectText); } }   // 2026-12-08 Nicole：客人習慣匯款，直接給帳號不給連結
     else if (plk){ lines.push(''); lines.push(paylinkMsgText(plk)); }
     else if (isMonthlyChoice()){ var bankText = selectedBankBlockText(currentQuoteLang); if (bankText){ lines.push(''); lines.push(bankText); } }
     return lines.join('\n');
@@ -6922,7 +6924,7 @@
   function renderPaylink(){
     if (!els.paylinkCard) return;
     var r = paylinkMap()[paylinkRef()];
-    els.paylinkCard.style.opacity = qCash() ? '.5' : '';
+    els.paylinkCard.style.opacity = (qCash() || qBankDirect()) ? '.5' : '';
     els.paylinkBox.hidden = !r; els.paylinkCheckBtn.hidden = !r;
     els.paylinkBtn.textContent = r ? '更新付款連結' : '產生付款連結';
     if (r){ els.paylinkMsg.textContent = paylinkMsgText(r); if (r.amount !== paylinkTotal()) setDispatchStatus(els.paylinkStatus, '⚠️ 報價金額已變更（連結是 NT$' + fmtNum(r.amount) + '），請按「更新付款連結」', 'err'); }
@@ -6944,6 +6946,7 @@
     if (!name){ setDispatchStatus(els.paylinkStatus, '請先填客戶姓名或暱稱，才能產生付款連結', 'err'); return Promise.resolve(false); }
     var ref = paylinkRef(), b = els.paylinkBtn; b.disabled = true; setDispatchStatus(els.paylinkStatus, '正在建立付款連結…', 'ok');
     if (qCash()){ b.disabled = false; setDispatchStatus(els.paylinkStatus, '這筆勾了「收現」，不需要付款連結', 'err'); return Promise.resolve(false); }
+    if (qBankDirect()){ b.disabled = false; setDispatchStatus(els.paylinkStatus, '這筆勾了「只給匯款帳號」，不需要付款連結', 'err'); return Promise.resolve(false); }
     var methods = paylinkMethods();
     return paylinkApi('paylink', { orders: paylinkOrders(), methods: methods, amount: amount, name: name, phone: els.qCustPhone.value.trim(), lang: paylinkEn() ? 'en' : 'zh', ref: ref, summary: paylinkSummary(), pickup: paylinkPickup() })
       .then(function(j){
@@ -6960,7 +6963,7 @@
   if (els.paylinkBtn) els.paylinkBtn.addEventListener('click', function(){ makePaylink(); });
   // 這張報價需不需要（重新）產生付款連結：不是收現／月結，且還沒有連結、連結已取消，或金額／付款方式改了
   function paylinkNeeded(){
-    if (qCash() || isMonthlyChoice() || !paylinkTotal()) return false;
+    if (qCash() || qBankDirect() || isMonthlyChoice() || !paylinkTotal()) return false;
     var r = null; try { r = paylinkMap()[paylinkRef()]; } catch (e) {}
     if (!r || r.cancelled) return true;
     if (r.paidAuto) return false;
@@ -6968,8 +6971,9 @@
   }
   if (els.paylinkCheckBtn) els.paylinkCheckBtn.addEventListener('click', function(){ paylinkCheck(false); });
   function qCash(){ var c = document.getElementById('qCashPay'); return !!(c && c.checked); }
-  ['qCashPay', 'qOverseasPay', 'qAtmOnly'].forEach(function(id){ var x = document.getElementById(id); if (!x) return; x.addEventListener('change', function(){
-    if (x.checked) ['qCashPay', 'qOverseasPay', 'qAtmOnly'].forEach(function(o){ if (o !== id){ var e = document.getElementById(o); if (e) e.checked = false; } });   /* 三選一 */
+  function qBankDirect(){ var c = document.getElementById('qBankDirect'); return !!(c && c.checked); }
+  ['qCashPay', 'qOverseasPay', 'qAtmOnly', 'qBankDirect'].forEach(function(id){ var x = document.getElementById(id); if (!x) return; x.addEventListener('change', function(){
+    if (x.checked) ['qCashPay', 'qOverseasPay', 'qAtmOnly', 'qBankDirect'].forEach(function(o){ if (o !== id){ var e = document.getElementById(o); if (e) e.checked = false; } });   /* 四選一 */
     var r = paylinkMap()[paylinkRef()]; if (r && (id === 'qOverseasPay' || id === 'qAtmOnly')) setDispatchStatus(els.paylinkStatus, '付款方式已改，請按「更新付款連結」', 'err');
     renderQuoteDoc();
   }); });
@@ -6980,7 +6984,7 @@
     var r = null; try { r = paylinkMap()[paylinkRef()]; } catch (e) {}
     var paid = els.qPaymentConfirmed && els.qPaymentConfirmed.checked;
     var cash = false; try { cash = qCash(); } catch (e) {}
-    el.textContent = paid ? '✅ 已付款' + (r && r.paidAuto ? '（線上付款，已自動對帳）' : '') : (cash ? '收現：司機當天收現金' : (isMonthlyChoice() ? '月結客戶' : (r ? '⏳ 已傳付款連結，等待客人付款' : '尚未產生付款連結')));
+    el.textContent = paid ? '✅ 已付款' + (r && r.paidAuto ? '（線上付款，已自動對帳）' : '') : (cash ? '收現：司機當天收現金' : (isMonthlyChoice() ? '月結客戶' : (qBankDirect() ? '匯款到帳號：客人匯款後請手動標記已收款' : (r ? '⏳ 已傳付款連結，等待客人付款' : '尚未產生付款連結'))));
     var row = document.getElementById('manualPaidRow'); if (row && paid) row.hidden = false;
   }
   if (document.getElementById('manualPaidToggle')) document.getElementById('manualPaidToggle').addEventListener('click', function(){ var row = document.getElementById('manualPaidRow'); row.hidden = !row.hidden; });
@@ -7832,6 +7836,7 @@
       cashPay: !!(document.getElementById('qCashPay') && document.getElementById('qCashPay').checked),
       overseasPay: !!(document.getElementById('qOverseasPay') && document.getElementById('qOverseasPay').checked),
       atmOnly: !!(document.getElementById('qAtmOnly') && document.getElementById('qAtmOnly').checked),
+      bankDirect: qBankDirect(),
       rawTotal: rawTotal,
       finalTotal: finalTotal,
       isKnownCustomer: true,   // 2026-10-13 起所有客人都存客人資料，不再分熟客
@@ -7934,6 +7939,7 @@
     if (document.getElementById('qCashPay')) document.getElementById('qCashPay').checked = !!q.cashPay;
     if (document.getElementById('qOverseasPay')) document.getElementById('qOverseasPay').checked = !!q.overseasPay;
     if (document.getElementById('qAtmOnly')) document.getElementById('qAtmOnly').checked = !!q.atmOnly;
+    if (document.getElementById('qBankDirect')) document.getElementById('qBankDirect').checked = !!q.bankDirect;
     currentPaymentReceiptNo = q.paymentReceiptNo || '';
     if (document.getElementById('qRcptReq')) document.getElementById('qRcptReq').value = q.rcptReq || '';
     currentPaymentConfirmedAt = q.paymentConfirmedAt || '';
