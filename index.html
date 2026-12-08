@@ -7858,6 +7858,10 @@
       setDispatchStatus(els.quoteStatusMsg, '請先填寫行程', 'err');
       return;
     }
+    // 2026-12-08 nTai：找司機貼出的單號存在報價 fdCodes，報價再存檔／重新報價都要保留，轉訂單才會沿用同一個單號
+    var fdKeep = {}, fdBase = quoteBaseKey(q.quoteNo || requotePrev || ''), fdPrevNo = q.quoteNo;
+    recentQuotes.forEach(function(x){ if (x && x.fdCodes && (x.id === q.id || (fdPrevNo && x.quoteNo === fdPrevNo) || (fdBase && x.quoteNo && quoteBaseKey(x.quoteNo) === fdBase))) Object.keys(x.fdCodes).forEach(function(k){ if (x.fdCodes[k] && !fdKeep[k]) fdKeep[k] = x.fdCodes[k]; }); });
+    if (Object.keys(fdKeep).length){ q.fdCodes = q.fdCodes || {}; Object.keys(fdKeep).forEach(function(k){ if (!q.fdCodes[k]) q.fdCodes[k] = fdKeep[k]; }); }
     // 同一張報價（同編號）再存一次就是更新，不另外多一筆
     if (q.quoteNo){ markSyncDeleted(recentQuotes.filter(function(x){ return x.quoteNo === q.quoteNo && x.id !== q.id; }).map(function(x){ return x.id; }));
       recentQuotes = recentQuotes.filter(function(x){ return x.quoteNo !== q.quoteNo; }); }
@@ -8405,6 +8409,7 @@
       paperRcpt: ((document.getElementById('dRcptReq') || {}).value || '') === 'paper' || (!(document.getElementById('dRcptReq') || {}).value && !!(document.getElementById('dPaperRcpt') || {}).checked),   // 2026-10-19 客人要紙本收據
       quoteNo: currentOrderNos.quoteNo || '',
       formalNo: currentOrderNos.formalNo || '',
+      code: currentOrderNos.code || '',
       driverFee: (els.dDriverFee && els.dDriverFee.value !== '') ? Number(els.dDriverFee.value) : null,
       manualSent: manualSentVal(),
       headAsked: !!(document.getElementById('dHeadAsked') || {}).checked, headInfo: ((document.getElementById('dHeadInfo') || {}).value || '').trim(),   // 2026-11-09 車頭資訊
@@ -8795,6 +8800,9 @@
       if (!existing || new Date(item.savedAt || 0) > new Date(existing.savedAt || 0)){
         map[item.id] = item;
       }
+      // 2026-12-08 報價的找司機單號 (fdCodes) 兩邊合併，不因另一台裝置的版本較新就弄丟
+      if (existing && existing !== map[item.id] && existing.fdCodes){ var w = map[item.id]; w.fdCodes = w.fdCodes || {}; Object.keys(existing.fdCodes).forEach(function(k){ if (!w.fdCodes[k]) w.fdCodes[k] = existing.fdCodes[k]; }); }
+      else if (existing && item.fdCodes && map[item.id] === existing){ existing.fdCodes = existing.fdCodes || {}; Object.keys(item.fdCodes).forEach(function(k){ if (!existing.fdCodes[k]) existing.fdCodes[k] = item.fdCodes[k]; }); }
     });
     var merged = [];
     Object.keys(map).forEach(function(k){ merged.push(map[k]); });
@@ -9212,7 +9220,7 @@
     try { document.getElementById('dShowContact').checked = true; document.getElementById('dAnon').checked = false; document.getElementById('dAnonTitle').value = '先生'; } catch(e){}
     try { var ms0 = document.getElementById('dManualSent'); ms0.checked = false; ms0.dataset.drv = ''; } catch(e){}
     try { document.getElementById('dHeadAsked').checked = false; document.getElementById('dHeadInfo').value = ''; } catch(e){}
-    currentOrderNos = { quoteNo: q.quoteNo || '', formalNo: q.formalNo ? q.formalNo + ((q.legs || []).length > 1 ? '-' + (legIdx + 1) : '') : '' };
+    currentOrderNos = { quoteNo: q.quoteNo || '', formalNo: q.formalNo ? q.formalNo + ((q.legs || []).length > 1 ? '-' + (legIdx + 1) : '') : '', code: (q.fdCodes && q.fdCodes[legIdx]) || '' };   // 2026-12-08 轉訂單沿用找司機的單號
     if (document.getElementById('dRcptReq')) document.getElementById('dRcptReq').value = q.rcptReq || '';
     if (document.getElementById('dPaperRcpt')) document.getElementById('dPaperRcpt').checked = q.rcptReq === 'paper';
     renderNoLines();
