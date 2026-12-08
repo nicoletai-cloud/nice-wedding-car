@@ -6499,9 +6499,21 @@
   function esimDiscountAmount(){
     return (els.qEsim && els.qEsim.checked) ? ESIM_DISCOUNT_AMOUNT : 0;
   }
+  // 2026-12-08 Nicole：好好新人專屬優惠——「禮車新人」95 折每趟訂單（整張報價合計一次）最高折抵 NT$300。
+  // 有勾禮車新人就卡上限（含同時勾來回等，95 折不疊加，整張只折一次、最多 NT$300）；沒勾禮車新人的來回／親友／主管 95 折照舊不變。
+  var WEDDING_DISCOUNT_CAP = 300;
+  function weddingCapOnly(d){ return !!(d && d.wedding); }
+  function pctAfterDiscount(raw, factor, d){
+    var a = Math.round(raw * factor);
+    if (factor < 1 && weddingCapOnly(d)) a = Math.max(a, raw - WEDDING_DISCOUNT_CAP);
+    return a;
+  }
+  function curQuoteDiscFlags(){
+    return { roundTrip: els.qRoundTrip.checked, friends: els.qFriends.checked, wedding: els.qWedding.checked, manager: els.qManager.checked };
+  }
   function quoteAfterDiscount(rawTotal, discountFactor){
     if (els.qComp && els.qComp.checked) return 0;   // 2026-11-01 Nicole：公司招待／補償，整筆 $0
-    return Math.max(0, Math.round(rawTotal * discountFactor) - esimDiscountAmount());
+    return Math.max(0, pctAfterDiscount(rawTotal, discountFactor, curQuoteDiscFlags()) - esimDiscountAmount());
   }
   // 內部核對：eSIM 扣除商品成本及金流費後，利潤至少 NT$100 才適用折扣。只做提醒，
   // 不擋住報價（實際由客服核對）；三格都有填才判斷。
@@ -9041,8 +9053,9 @@
     if (d.roundTrip || d.friends || d.wedding || d.manager) factor = 0.95; // 95 折類不疊加，最多一次
     var raw = subs.reduce(function(a, b){ return a + b; }, 0);
     // 1) 95 折
-    var targetAfterPct = Math.round(raw * factor);
-    var amts = subs.map(function(v){ return Math.round(v * factor); });
+    var targetAfterPct = pctAfterDiscount(raw, factor, d);
+    var legFactor = (targetAfterPct !== Math.round(raw * factor) && raw > 0) ? targetAfterPct / raw : factor;   // 禮車新人卡 NT$300 上限時按比例分攤
+    var amts = subs.map(function(v){ return Math.round(v * legFactor); });
     var drift = targetAfterPct - amts.reduce(function(a, b){ return a + b; }, 0);
     amts[amts.length - 1] += drift;
     // 2) eSIM（扣在第一段，最低 0；不足的部分不往後段補扣，總額照單一扣款規則算）
