@@ -6500,9 +6500,9 @@
     return (els.qEsim && els.qEsim.checked) ? ESIM_DISCOUNT_AMOUNT : 0;
   }
   // 2026-12-08 Nicole：好好新人專屬優惠——「禮車新人」95 折每趟訂單（整張報價合計一次）最高折抵 NT$300。
-  // 只在禮車新人是唯一勾選的 95 折優惠時才卡上限；來回／親友／主管的 95 折照舊不變。
+  // 有勾禮車新人就卡上限（含同時勾來回等，95 折不疊加，整張只折一次、最多 NT$300）；沒勾禮車新人的來回／親友／主管 95 折照舊不變。
   var WEDDING_DISCOUNT_CAP = 300;
-  function weddingCapOnly(d){ return !!(d && d.wedding && !d.roundTrip && !d.friends && !d.manager); }
+  function weddingCapOnly(d){ return !!(d && d.wedding); }
   function pctAfterDiscount(raw, factor, d){
     var a = Math.round(raw * factor);
     if (factor < 1 && weddingCapOnly(d)) a = Math.max(a, raw - WEDDING_DISCOUNT_CAP);
