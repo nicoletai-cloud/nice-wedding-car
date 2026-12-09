@@ -8399,6 +8399,7 @@
       quoteNo: currentOrderNos.quoteNo || '',
       formalNo: currentOrderNos.formalNo || '',
       code: currentOrderNos.code || '',
+      quoteLeg: (typeof currentOrderNos.quoteLeg === 'number') ? currentOrderNos.quoteLeg : undefined,   // 2026-12-10 nTai：多段報價每段各自一張單、各自代碼
       driverFee: (els.dDriverFee && els.dDriverFee.value !== '') ? Number(els.dDriverFee.value) : null,
       manualSent: manualSentVal(),
       headAsked: !!(document.getElementById('dHeadAsked') || {}).checked, headInfo: ((document.getElementById('dHeadInfo') || {}).value || '').trim(),   // 2026-11-09 車頭資訊
@@ -8464,6 +8465,8 @@
       if (!okSave){ setDispatchStatus(els.dispatchStatusMsg, '已取消儲存：請先確認服務類型、用車日期和航班', 'err'); return; }
     }
     var updated = false;
+    // 2026-12-10 nTai：另存新單是另一趟，可能派不同司機 → 不沿用原單的找司機代碼和訂單編號，存檔後系統另給
+    if (asNew){ o.code = ''; o.formalNo = ''; currentOrderNos.code = ''; currentOrderNos.formalNo = ''; }
     if (!asNew && editingOrderId){
       var idx = -1;
       recentOrders.forEach(function(x, i){ if (x.id === editingOrderId) idx = i; });
@@ -8491,7 +8494,7 @@
     // 同一張報價已經轉過訂單（例如另一台裝置轉過）：更新原本那筆，不另外多一筆
     if (!updated && !asNew && o.quoteNo){
       var dupIdx = -1;
-      recentOrders.forEach(function(x, i){ if (dupIdx < 0 && x && x.quoteNo === o.quoteNo && x.date === o.date && x.svcType === o.svcType) dupIdx = i; });
+      recentOrders.forEach(function(x, i){ if (dupIdx < 0 && x && x.quoteNo === o.quoteNo && x.date === o.date && x.svcType === o.svcType && !(typeof x.quoteLeg === 'number' && typeof o.quoteLeg === 'number' && x.quoteLeg !== o.quoteLeg)) dupIdx = i; });
       if (dupIdx >= 0){ o.id = recentOrders[dupIdx].id; carryOrderFlags(recentOrders[dupIdx], o); if (!o.formalNo) o.formalNo = recentOrders[dupIdx].formalNo || ''; recentOrders[dupIdx] = o; editingOrderId = o.id; updated = true; }
     }
     if (!updated){
@@ -8973,7 +8976,7 @@
       : null;
     try { adoptKeptDriver(); } catch(e){}
     editingOrderId = o.id;
-    currentOrderNos = { quoteNo: o.quoteNo || '', formalNo: o.formalNo || '', code: o.code || '' };
+    currentOrderNos = { quoteNo: o.quoteNo || '', formalNo: o.formalNo || '', code: o.code || '', quoteLeg: o.quoteLeg };
     try { updateDriverReadout(); } catch(e){}
     renderNoLines();
     updateOrderEditUI();
@@ -9188,7 +9191,9 @@
     var n = Math.max(1, (q.legs || []).length), made = 0, tag = '【未付款｜' + fmtMD(todayStr()) + ' 先轉訂單】';
     for (var li = 0; li < n; li++){
       if (els.dQuoteLegSelect && els.dQuoteLegSelect.options.length) els.dQuoteLegSelect.value = String(li);
-      els.dImportQuoteBtn.click();
+      dImportOverride = { qid: q.id, leg: li }; dImportDone = false;
+      try { els.dImportQuoteBtn.click(); } finally { dImportOverride = null; }
+      if (!dImportDone) break;   // 2026-12-10 帶入失敗就停，不要把上一段再存一次
       if (q.cashPay){ var cr = document.querySelector('input[name="dPaymentMethod"][value="cash"]'); if (cr){ cr.checked = true; cr.dispatchEvent(new Event('change', { bubbles: true })); } }
       var cn = document.getElementById('dCustNote'); if (unpaidConv && cn && cn.value.indexOf('【未付款') < 0){ cn.value = tag + (cn.value ? '\n' + cn.value : ''); cn.dispatchEvent(new Event('input', { bubbles: true })); }
       var cnt = recentOrders.length, ed0 = editingOrderId; saveCurrentOrder(false);
@@ -9199,17 +9204,20 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   if (els.dImportQuoteBtn) els.dImportQuoteBtn.addEventListener('click', function(){
-    var q = recentQuotes.find(function(x){ return x.id === els.dQuoteSelect.value; });
+    var ov = dImportOverride;   // 2026-12-10 轉成訂單逐段帶入：第 1 段存檔後報價會從選單消失，改用指定的報價和段數
+    var q = recentQuotes.find(function(x){ return x.id === (ov ? ov.qid : els.dQuoteSelect.value); });
     if (!q){ setDispatchStatus(els.dispatchStatusMsg, '請先選擇一筆報價', 'err'); return; }
     var legIdx = 0;
-    if (q.legs && q.legs.length > 1 && els.dQuoteLegSelect.value !== '') legIdx = Number(els.dQuoteLegSelect.value);
+    if (ov) legIdx = ov.leg;
+    else if (q.legs && q.legs.length > 1 && els.dQuoteLegSelect.value !== '') legIdx = Number(els.dQuoteLegSelect.value);
     var leg = q.legs && q.legs[legIdx];
     editingOrderId = null; keptDriverSnap = null; updateOrderEditUI();
     try { riderSet('', ''); } catch(e){}
     try { document.getElementById('dShowContact').checked = true; document.getElementById('dAnon').checked = false; document.getElementById('dAnonTitle').value = '先生'; } catch(e){}
     try { var ms0 = document.getElementById('dManualSent'); ms0.checked = false; ms0.dataset.drv = ''; } catch(e){}
     try { document.getElementById('dHeadAsked').checked = false; document.getElementById('dHeadInfo').value = ''; } catch(e){}
-    currentOrderNos = { quoteNo: q.quoteNo || '', formalNo: q.formalNo ? q.formalNo + ((q.legs || []).length > 1 ? '-' + (legIdx + 1) : '') : '', code: (q.fdCodes && q.fdCodes[legIdx]) || '' };   // 2026-12-08 轉訂單沿用找司機的單號
+    currentOrderNos = { quoteNo: q.quoteNo || '', formalNo: q.formalNo ? q.formalNo + ((q.legs || []).length > 1 ? '-' + (legIdx + 1) : '') : '', code: (q.fdCodes && q.fdCodes[legIdx]) || '', quoteLeg: ((q.legs || []).length > 1 ? legIdx : undefined) };   // 2026-12-08 轉訂單沿用找司機的單號
+    dImportDone = true;
     if (document.getElementById('dRcptReq')) document.getElementById('dRcptReq').value = q.rcptReq || '';
     if (document.getElementById('dPaperRcpt')) document.getElementById('dPaperRcpt').checked = q.rcptReq === 'paper';
     renderNoLines();
@@ -9480,6 +9488,7 @@
   // =====================================================================
   var currentQuoteNo = '', currentQuoteFormalNo = '', currentQuoteKey = '', currentQuoteFlags = {};
   var currentOrderNos = { quoteNo: '', formalNo: '' };
+  var dImportOverride = null, dImportDone = false;
   var receiptFromOrderId = '';
   function quoteCustKeyNow(){ return friendCustomerKey(els.qCustPhone && els.qCustPhone.value, els.qCustSourceName && els.qCustSourceName.value, els.qCustName && els.qCustName.value); }
   function quoteSameCustomer(){ return !!currentQuoteKey && currentQuoteKey === quoteCustKeyNow(); }
