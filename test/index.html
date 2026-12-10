@@ -5104,6 +5104,17 @@
     seedTaichungItems(TAICHUNG_PRICELIST, TC_SEED_KEY, 'prc_tc_');
     seedTaichungItems(TAICHUNG_PRICELIST_V2, TC_SEED_KEY_V2, 'prc_tc2_');
     seedTaichungItems(BUS_PRICELIST, BUS_SEED_KEY, 'prc_bus_');
+    repriceTaichung1210();
+  }
+  // 2026-12-10 nTai 價目表：台中 Model Y $3,800、Vito $4,300、LM $9,000（Alphard $6,000 不變）。
+  // 已存的價目表只改一次（用記錄鍵），之後手動改的價格不會被蓋掉。已報價／已成單用各自存的金額，不受影響。
+  var TC_REPRICE_KEY_1210 = 'hhlc_pricelist_tc_reprice_20261210';
+  function repriceTaichung1210(){
+    if (safeGet(TC_REPRICE_KEY_1210)) return;
+    var map = { 'Model Y（台中）': 3800, 'Benz Vito 九人座（台中）': 4300, 'Lexus LM 豪華七人座（台中）': 9000 };
+    priceList.forEach(function(x){ if (map[x.model] != null) x.price = map[x.model]; });
+    savePriceList();
+    safeSet(TC_REPRICE_KEY_1210, '1');
   }
   function loadPriceList(){
     try {
@@ -5543,21 +5554,75 @@
   function rowIsHsinchu(row){
     return isHsinchuArea(row.querySelector('.q-pickup-area').value) || isHsinchuArea(row.querySelector('.q-dropoff-area').value);
   }
+  // 2026-12-10 nTai 機場接送價目表（各縣市 x Model Y / 賓士 VITO 九人座 / Alphard / LM）：
+  // 上車或下車地區在下面縣市時，這四種車款的基本價格直接用表上的價格（取代新竹 +200、台中項目價格）。
+  // 桃園／雙北用價目表原本的價格。其他車款（Model 3/S/X、W222、不指定）照舊。偏遠地區另外報價、山區 +$300 照舊手動/偏遠加價。
+  var AREA_PRICE_1210 = {
+    '基隆': [2000, 2500, 4000, 5000],  '宜蘭': [2800, 3300, 5000, 7000],
+    '新竹': [1800, 2300, 3500, 4500],  '苗栗': [2800, 3300, 5000, 7000],
+    '台中': [3800, 4300, 6000, 9000],  '彰化': [4300, 4800, 7000, 10500],
+    '南投': [5000, 5500, 8000, 12000], '雲林': [5500, 6000, 9000, 13500],
+    '嘉義': [6000, 6500, 10000, 15000], '台南': [7500, 8000, 11000, 16500],
+    '高雄': [8500, 9000, 13000, 18000], '屏東': [10000, 10500, 15000, 21000],
+    '花蓮': [8000, 9500, 14000, 19500], '台東': [10000, 11000, 15000, 22500],
+    '清境': [7500, 8000, 10000, 15000], '阿里山': [10000, 10500, 14000, 18000],
+    '墾丁': [11500, 12000, 16000, 21000]
+  };
+  var AREA_PRICE_SPOTS = ['清境', '阿里山', '墾丁'];
+  function areaPriceKind(model){
+    var m = tcBaseName(model);
+    if (m.indexOf('不指定') !== -1) return -1;
+    if (/Model\s*Y/i.test(m)) return 0;
+    if (/Vito/i.test(m)) return 1;
+    if (/Alphard/i.test(m)) return 2;
+    if (/Lexus|\bLM\b/.test(m)) return 3;
+    return -1;
+  }
+  function areaPriceKey(addr){
+    var s = String(addr || '').trim().replace(/臺/g, '台');
+    if (!s) return '';
+    for (var i = 0; i < AREA_PRICE_SPOTS.length; i++) if (s.indexOf(AREA_PRICE_SPOTS[i]) !== -1) return AREA_PRICE_SPOTS[i];
+    var hit = extractCityDistrict(s);
+    var c = hit ? String(hit.cityShort || '').replace(/臺/g, '台') : '';
+    if (c) return AREA_PRICE_1210[c] ? c : '';
+    var keys = Object.keys(AREA_PRICE_1210);
+    for (var j = 0; j < keys.length; j++) if (s.indexOf(keys[j]) !== -1) return keys[j];
+    return '';
+  }
+  // 回傳 {key, price}；兩邊都在表上取較貴的；都不在回傳 null
+  function rowAreaPrice(row, model){
+    var k = areaPriceKind(model);
+    if (k < 0) return null;
+    var best = null;
+    [row.querySelector('.q-pickup-area').value, row.querySelector('.q-dropoff-area').value].forEach(function(a){
+      var key = areaPriceKey(a);
+      if (!key) return;
+      var pr = AREA_PRICE_1210[key][k];
+      if (!best || pr > best.price) best = { key: key, price: pr };
+    });
+    return best;
+  }
+  function quoteBaseSig(row, p){
+    var ap = rowAreaPrice(row, p.model);
+    if (ap) return 'A:' + ap.key;
+    return (p.model.indexOf('（台中）') === -1 && rowIsHsinchu(row)) ? 'H' : '';
+  }
   function updateQuoteModelBase(row){
     var sel = row.querySelector('.q-model');
     var p = priceList.find(function(x){ return x.id === sel.value; });
     if (!p) return;
-    var hc = p.model.indexOf('（台中）') === -1 && rowIsHsinchu(row);
+    var ap = rowAreaPrice(row, p.model);
+    var hc = !ap && p.model.indexOf('（台中）') === -1 && rowIsHsinchu(row);
     row.dataset.hsinchu = hc ? '1' : '';
-    row.querySelector('.q-base').value = p.price + (hc ? HSINCHU_ADD : 0);
+    row.dataset.areaSig = quoteBaseSig(row, p);
+    row.querySelector('.q-base').value = ap ? ap.price : (p.price + (hc ? HSINCHU_ADD : 0));
   }
   function autoHsinchuBase(row){
     if (isFriendRow(row)) return;
     var sel = row.querySelector('.q-model');
     var p = priceList.find(function(x){ return x.id === sel.value; });
     if (!p) return;
-    var hc = p.model.indexOf('（台中）') === -1 && rowIsHsinchu(row);
-    if ((row.dataset.hsinchu === '1') !== hc) updateQuoteModelBase(row);
+    if ((row.dataset.areaSig || '') !== quoteBaseSig(row, p)) updateQuoteModelBase(row);
   }
 
   // 上／下車地區只要有一邊落在偏遠地區加價表，就自動幫忙勾選「偏遠地區加價」
