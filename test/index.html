@@ -1066,6 +1066,81 @@ button:disabled,.btn:disabled{cursor:default}
   window.addEventListener('load', function(){ noHover(); setTimeout(noHover, 1500); });
 })();
 </script>
+<script id="nwcClicksJs">/* 2026-12-11 Nicole：記錄每個按鈕被按了幾次，一兩週後找出不常用的按鈕。
+   只存在這支手機的瀏覽器裡（localStorage），不會傳到任何伺服器；只記按鈕名稱和次數，不記客人資料。
+   查看：主畫面 → 連線設定 → 按鈕點擊次數（clicks.html） */
+(function(){
+  if (window.nwcClicks) return; window.nwcClicks = 1;
+  var d = document, P = location.pathname;
+  var KEY = /\/test\//.test(P) ? 'nwc_clicks_test' : 'nwc_clicks';
+  var APP = /nice-wedding-car/.test(P) ? 'air' : /nice-wedding-procession/.test(P) ? 'wed' : 'hub';
+  var SEL = 'button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,[role="button"],input[type="button"],input[type="submit"],input[type="checkbox"],input[type="radio"],a[href],summary';
+  var MAX = 3000, SRC = '', fixed = new WeakMap(), db = null;
+
+  function load(){ if (db) return db; try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){ db = null; }
+    if (!db || typeof db !== 'object' || !db.items) db = { v:1, since:new Date().toISOString(), items:{} }; return db; }
+  var saveT = 0;
+  function save(now){ clearTimeout(saveT); var f = function(){ try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e){} }; if (now) f(); else saveT = setTimeout(f, 400); }
+  function norm(s){ return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function digitsOut(s){ return String(s || '').replace(/\d+/g, '#'); }
+  function rawText(el){
+    if (el.tagName === 'INPUT') return norm(el.value || el.getAttribute('aria-label') || el.title);
+    return norm(el.getAttribute('aria-label') || el.innerText || el.textContent || el.title);
+  }
+  /* 名稱：頁面一打開就有的按鈕用原本的字；之後才畫出來的按鈕，只有字出現在程式碼裡（像「修改」「刪除」）才記，
+     客人姓名、日期、電話這種資料不會被記下來 */
+  function label(el){
+    if (fixed.has(el)) return fixed.get(el);
+    var t = rawText(el);
+    if (t && t.length <= 16 && !/\d/.test(t) && SRC.indexOf(t) >= 0) return t;
+    if (el.id) return '#' + digitsOut(el.id);
+    return '(列表項目)';
+  }
+  function ctx(el){ var p = el.parentElement; while (p && !p.id) p = p.parentElement; return p ? digitsOut(p.id) : ''; }
+  function keyOf(el, lb){ return APP + '|' + (el.id ? '#' + digitsOut(el.id) : ctx(el) + '|' + lb); }
+  function add(el, n){
+    var o = load(), lb = label(el), k = keyOf(el, lb), it = o.items[k];
+    if (!it){ if (Object.keys(o.items).length >= MAX) return; it = o.items[k] = { a:APP, l:lb, x:ctx(el), c:0 }; }
+    if (lb.charAt(0) !== '#' && lb !== '(列表項目)') it.l = lb;
+    if (n){ it.c += n; it.t = Date.now(); }
+  }
+  function init(){
+    try {
+      SRC = d.documentElement.innerHTML;
+      var list = d.querySelectorAll(SEL + ',select');
+      for (var i = 0; i < list.length; i++){
+        var el = list[i], t = rawText(el);
+        if (el.tagName === 'SELECT') t = (el.id ? '#' + digitsOut(el.id) + ' ' : '') + '(下拉選單)';
+        else if (!t || t.length > 24) t = el.id ? '#' + digitsOut(el.id) : (t ? t.slice(0, 24) : '(沒有文字)');
+        if (/\d{4,}/.test(t)) t = el.id ? '#' + digitsOut(el.id) : digitsOut(t);
+        fixed.set(el, t);
+        add(el, 0); /* 先列出所有按鈕（0 次），這樣從沒按過的也看得到 */
+      }
+      var pg = load().items[APP + '||(打開這個系統)'] || (load().items[APP + '||(打開這個系統)'] = { a:APP, l:'(打開這個系統)', x:'', c:0 });
+      pg.c++; pg.t = Date.now();
+      save(true);
+    } catch(e){}
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+
+  d.addEventListener('click', function(e){
+    try {
+      if (!e.isTrusted) return;
+      var t = e.target && e.target.closest && e.target.closest(SEL);
+      if (!t) return;
+      add(t, 1); save();
+    } catch(e){}
+  }, true);
+  d.addEventListener('change', function(e){
+    try {
+      var t = e.target; if (!e.isTrusted || !t || t.tagName !== 'SELECT') return;
+      if (!fixed.has(t)) fixed.set(t, (t.id ? '#' + digitsOut(t.id) + ' ' : '') + '(下拉選單)');
+      add(t, 1); save();
+    } catch(e){}
+  }, true);
+  window.addEventListener('pagehide', function(){ if (db) save(true); });
+})();
+</script>
 </head>
 <body><div id="testBar" style="position:sticky;top:0;z-index:99999;background:#B3261E;color:#fff;font:600 14px/1.4 -apple-system,sans-serif;padding:6px 12px;text-align:center">測試站｜資料和正式站相同，傳訊息、收款都是真的 <a href="/nice-wedding-car/" style="color:#fff;text-decoration:underline;margin-left:6px">回正式站</a></div>
 
