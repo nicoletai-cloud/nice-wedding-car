@@ -14,7 +14,9 @@
 <title>好好禮車派車工具</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- 2026-12-11 簡中／日文／韓文字型只用在多語收據，改成背景載入，不再拖慢開頁 -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <!-- Icon shown when this page is added to a phone home screen (iOS "加入主畫面" / Android "安裝應用程式") — separate from the browser-tab favicon. -->
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
 <style>
@@ -947,6 +949,123 @@
   .nwc-setchip{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:1px solid #d9c7ad;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.9em;cursor:pointer}
 </style>
 <style id="nwcDuoZoom">/* 2026-11-12 Nicole：iPhone Duo 等窄螢幕字太大、版面看不到 → 整體縮小，字體大小接近官方 LINE */@media screen and (max-width:1000px){html{zoom:.78}}</style>
+<style id="nwcUxCss">/* 2026-12-11 Nicole：按鈕互動要像一般網站（按下去有回饋、等待時有轉圈、不會連按兩次、輸入框不會把畫面放大） */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:is(button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,.seg>*,[role="button"],input[type="button"],input[type="submit"],summary,.nwc-tb a,.nwc-hub,.top-links a){-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:is(button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,.seg>*,[role="button"],input[type="button"],input[type="submit"]){transition:transform .08s ease,filter .08s ease,opacity .12s ease}
+:is(button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,.seg>*,[role="button"],input[type="button"],input[type="submit"]):not(:disabled):active,.nwc-press{transform:scale(.96);filter:brightness(.9)}
+:is(.nwc-tb a,.nwc-hub,.top-links a,summary,.list-row,.kw-results button,.cust-results button):active{opacity:.6}
+button:disabled,.btn:disabled{cursor:default}
+.nwc-busy{pointer-events:none!important;opacity:.7}
+.nwc-busy::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.45em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:nwcUxSpin .7s linear infinite;box-sizing:border-box}
+@keyframes nwcUxSpin{to{transform:rotate(360deg)}}
+#nwcUxBar{position:fixed;left:0;right:0;top:0;height:3px;z-index:100000;pointer-events:none;opacity:0;transition:opacity .2s;overflow:hidden}
+#nwcUxBar.on{opacity:1}
+#nwcUxBar::before{content:"";position:absolute;top:0;bottom:0;left:-40%;width:40%;background:#A9793B;animation:nwcUxBar 1.1s ease-in-out infinite}
+@keyframes nwcUxBar{to{left:100%}}
+#nwcUxTip{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:100000;background:rgba(43,36,28,.92);color:#fff;font:500 15px/1.4 "Noto Sans TC","PingFang TC",system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+#nwcUxTip.on{opacity:1}
+</style>
+<script id="nwcUxJs">/* 2026-12-11 Nicole：按鈕互動要像一般網站 */
+(function(){
+  if (window.nwcUx) return; window.nwcUx = 1;
+  var d = document;
+  /* iPhone 要有 touchstart 才會顯示「按下去」的樣子 */
+  d.addEventListener('touchstart', function(){}, {passive:true});
+
+  /* iPhone 點輸入框時不要自動把整頁放大（雙指縮放照常可以用） */
+  try {
+    var vp = d.querySelector('meta[name="viewport"]');
+    if (vp && /iPhone|iPad|iPod/.test(navigator.userAgent) && !/maximum-scale/.test(vp.content)) vp.content += ',maximum-scale=1';
+  } catch(e){}
+
+  var SEL = 'button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,[role="button"],input[type="button"],input[type="submit"]';
+  var bar, tip, tipT, barN = 0, barT;
+  function el(id){ var e = d.getElementById(id); if (!e){ e = d.createElement('div'); e.id = id; (d.body || d.documentElement).appendChild(e); } return e; }
+  function barOn(){ barN++; clearTimeout(barT); barT = setTimeout(function(){ if (barN > 0) el('nwcUxBar').classList.add('on'); }, 120); }
+  function barOff(){ barN = Math.max(0, barN - 1); if (!barN){ clearTimeout(barT); var b = d.getElementById('nwcUxBar'); if (b) b.classList.remove('on'); } }
+  function tipOn(t){ tip = el('nwcUxTip'); tip.textContent = t; tip.classList.add('on'); }
+  function tipOff(){ var t = d.getElementById('nwcUxTip'); if (t) t.classList.remove('on'); }
+
+  /* 按鈕觸發的網路動作：按鈕顯示轉圈、不能再按；上方出現進度條；超過 4 秒提示還在處理 */
+  var cur = null, curT = 0, pend = new Map(), tail = null, tailT = 0;
+  function busy(btn, p){
+    var n = (pend.get(btn) || 0) + 1; pend.set(btn, n);
+    if (btn.matches && btn.matches(SEL) && btn.tagName !== 'SELECT') btn.classList.add('nwc-busy');
+    btn.setAttribute('aria-busy', 'true');
+    barOn();
+    clearTimeout(tipT); tipT = setTimeout(function(){ if (pend.size) tipOn('處理中，請稍候⋯'); }, 4000);
+    var done = function(){
+      barOff();
+      var m = (pend.get(btn) || 1) - 1;
+      if (m > 0){ pend.set(btn, m); return; }
+      pend.delete(btn); tail = btn; tailT = Date.now();
+      setTimeout(function(){ if (!pend.has(btn)){ btn.classList.remove('nwc-busy'); btn.removeAttribute('aria-busy'); } }, 150);
+      if (!pend.size){ clearTimeout(tipT); tipOff(); }
+    };
+    var fin = false, once = function(){ if (fin) return; fin = true; done(); };
+    p.then(once, once);
+    setTimeout(once, 100000); /* 最多鎖 100 秒，避免卡住 */
+  }
+  var of = window.fetch;
+  if (of){
+    window.fetch = function(){
+      var p = of.apply(window, arguments);
+      try {
+        var b = cur || (tail && !pend.has(tail) && Date.now() - tailT < 150 ? tail : null);
+        if (b && b.isConnected !== false) busy(b, p);
+      } catch(e){}
+      return p;
+    };
+  }
+  d.addEventListener('click', function(e){
+    var t = e.target && e.target.closest && e.target.closest(SEL);
+    if (!t) return;
+    /* 還在處理中的按鈕不能再按（避免重複送出） */
+    if (pend.has(t)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+    cur = t; clearTimeout(curT); curT = setTimeout(function(){ if (cur === t) cur = null; }, 0);
+  }, true);
+  d.addEventListener('change', function(e){
+    var t = e.target; if (!t || t.tagName !== 'SELECT') return;
+    cur = t; clearTimeout(curT); curT = setTimeout(function(){ if (cur === t) cur = null; }, 0);
+  }, true);
+
+  /* 切換頁面（底部切換列、主畫面按鈕）：一按就有進度條，不會像沒反應 */
+  d.addEventListener('click', function(e){
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+    var h = a.getAttribute('href') || '';
+    if (!h || h.charAt(0) === '#' || /^(javascript|tel|mailto|sms|line):/i.test(h)) return;
+    barN++; el('nwcUxBar').classList.add('on');
+    setTimeout(barOff, 8000);
+  }, true);
+  window.addEventListener('pageshow', function(){ barN = 0; var b = d.getElementById('nwcUxBar'); if (b) b.classList.remove('on'); });
+
+  /* 手機上「按過的按鈕一直亮著」：觸控裝置不套用滑鼠移過去的效果 */
+  function noHover(){
+    if (!window.matchMedia || !matchMedia('(hover: none)').matches) return;
+    var fix = function(rules){
+      for (var i = rules.length - 1; i >= 0; i--){
+        var r = rules[i];
+        try {
+          if (r.cssRules && !r.selectorText){ fix(r.cssRules); continue; }
+          if (!r.selectorText || r.selectorText.indexOf(':hover') < 0) continue;
+          var keep = r.selectorText.split(/,(?![^(]*\))/).filter(function(s){ return s.indexOf(':hover') < 0; });
+          if (!keep.length){ (r.parentRule || r.parentStyleSheet).deleteRule(i); }
+          else r.selectorText = keep.join(',');
+        } catch(e){}
+      }
+    };
+    for (var i = 0; i < d.styleSheets.length; i++){
+      var s = d.styleSheets[i];
+      if (s.ownerNode && s.ownerNode.id === 'nwcUxCss') continue;
+      try { if (!s.__nwcUx){ fix(s.cssRules); s.__nwcUx = 1; } } catch(e){}
+    }
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', noHover); else noHover();
+  window.addEventListener('load', function(){ noHover(); setTimeout(noHover, 1500); });
+})();
+</script>
 </head>
 <body>
 
