@@ -9029,6 +9029,7 @@ button:disabled,.btn:disabled{cursor:default}
     }).catch(function(){ document.getElementById('airPairMsg').textContent = '連不到機器人，請確認網路後再試'; });
   }
   var hhlcSyncBusy = false, hhlcSyncAgain = false, hhlcLastSyncAt = 0;
+  function hhlcSyncIsInit(){ return !!(els.syncStatusMsg && els.syncStatusMsg.textContent === '尚未設定同步'); }
   /* 2026-10-27 Nicole：報價／訂單／熟客名單改存 Google Drive(機器人)，用配對碼同步；舊的同步代碼(Firebase)只在有填時一起讀進來，把舊資料搬過去 */
   function doFullSync(silent){
     var cfg = botConfig();
@@ -9036,11 +9037,13 @@ button:disabled,.btn:disabled{cursor:default}
     var fb = !!(passcode && window.__hhlcSync);
     if (!cfg && !fb){
       if (!silent){ hhlcSyncStatus('尚未連線，請用配對碼連線', 'err'); airPair(); }
+      else if (hhlcSyncIsInit()) hhlcSyncStatus('尚未連線，請按同步用配對碼連線', 'err');
       return;
     }
     if (hhlcSyncBusy){ hhlcSyncAgain = true; return; }
     hhlcSyncBusy = true; hhlcLastSyncAt = Date.now();
-    if (!silent) hhlcSyncStatus('同步中…', 'busy');
+    // 2026-12-16 開頁面自動同步要 5-30 秒，期間不再顯示誤導的「尚未設定同步」
+    if (!silent || hhlcSyncIsInit()) hhlcSyncStatus('同步中…', 'busy');
     var mergeIn = function(cloud){
       if (!cloud) return;
       mergeSyncDeleted(cloud.deleted);
