@@ -5360,6 +5360,7 @@ button:disabled,.btn:disabled{cursor:default}
       '<div class="row2"><div class="field"><label>搭乘人數（含小孩）</label><div style="display:flex;gap:6px"><input type="number" class="q-pax" min="0" placeholder="總人數"><input type="number" class="q-kids" min="0" placeholder="其中小孩"></div></div>' +
       '<div class="field"><label>行李（大箱／小箱）</label><div style="display:flex;gap:6px"><input type="number" class="q-lug-big" min="0" placeholder="大箱"><input type="number" class="q-lug-small" min="0" placeholder="小箱"></div><input type="hidden" class="q-luggage"></div></div>' +
       lugSpHtml('q-lugsp-', '') +
+      '<div class="field"><label>其他需求（加高座、提籃等，會帶進訂單備註）</label><input type="text" class="q-req" placeholder="客人說過的其他需求"></div>' +
       '<div class="field"><label>車型</label><select class="q-model"></select></div>' +
       '<div class="field"><label>基本價格（可手動調整）</label><input type="number" class="q-base" min="0"></div>' +
       '<div class="check-row"><input type="checkbox" class="q-friend-chk"><label style="margin:0;">親友一口價（不加接機、夜間加成）</label></div>' +
@@ -5428,6 +5429,7 @@ button:disabled,.btn:disabled{cursor:default}
     if (prefill.lugBig != null) row.querySelector('.q-lug-big').value = prefill.lugBig;
     if (prefill.lugSmall != null) row.querySelector('.q-lug-small').value = prefill.lugSmall;
     if (prefill.kids != null) row.querySelector('.q-kids').value = prefill.kids;
+    if (prefill.req && row.querySelector('.q-req')) row.querySelector('.q-req').value = prefill.req;
     LUG_SP.forEach(function(k){ var v = prefill['lug' + k[0].charAt(0).toUpperCase() + k[0].slice(1)]; if (v != null) row.querySelector('.q-lugsp-' + k[0]).value = v; });
     if (prefill.lugBig == null && prefill.lugSmall == null && prefill.luggageCount) row.querySelector('.q-lug-big').placeholder = '大箱（原共 ' + prefill.luggageCount + ' 件）';
     (function(r){ var f = function(){ r.querySelector('.q-luggage').value = lugTotal(r.querySelector('.q-lug-big').value, r.querySelector('.q-lug-small').value); };
@@ -6498,6 +6500,7 @@ button:disabled,.btn:disabled{cursor:default}
     var luggageMatch = /行李(?:件數|數量|數|箱數)\s*[：:]\s*(\d+)/.exec(text) ||
       /(\d+)\s*(?:bags?|luggages?|pcs|suitcases?|件行李|個行李)/i.exec(text);
     if (luggageMatch) result.luggageCount = luggageMatch[1];
+    pasteExtraInfo(text, result);
 
     // labeled address ("接送地址／上車地址／下車地址 ：...") — a single "接送地址"
     // describes the non-airport side of the trip, so it maps to pickup or dropoff
@@ -6513,7 +6516,85 @@ button:disabled,.btn:disabled{cursor:default}
 
     if (/是否需兒童椅\s*[：:]\s*[Yy是]/.test(text)) result.seatChk = true;
 
+    // 2026-12-16 Nicole：客人沒照格式寫的地址（例如「台中市太平區」）也帶進上／下車地區
+    if (!result.pickupArea && !result.dropoffArea){
+      var looseArea = pasteLooseArea(text);
+      if (looseArea){ if (result.svc === '接機') result.dropoffArea = looseArea; else result.pickupArea = looseArea; }
+    }
+
     return result;
+  }
+
+  // 2026-12-16 Nicole：客人有給過的資料都要進系統——認得中文數字（一大一小、行李兩件）、
+  // 大／小箱、推車、兒童座椅、加高座；格式化的「人數：」「行李件數：」優先，這裡只補沒抓到的
+  var PASTE_N = '[0-9０-９一二兩倆三四五六七八九十]+';
+  function pasteNum(s){
+    s = String(s || '').replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    if (/^\d+$/.test(s)) return +s;
+    var D = { '一': 1, '二': 2, '兩': 2, '倆': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    if (s === '十') return 10;
+    var m = /^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/.exec(s);
+    if (m) return (m[1] ? D[m[1]] : 1) * 10 + (m[2] ? D[m[2]] : 0);
+    return D[s] || 0;
+  }
+  function pasteNeg(text, idx){ return /(不|免|沒|无|無)[^，,。\n]{0,3}$/.test(text.slice(Math.max(0, idx - 4), idx)); }
+  function pasteExtraInfo(text, result){
+    var N = PASTE_N, m;
+    // 人數：「一大一小」「2大1小」「兩個大人一個小孩」「三位」
+    m = new RegExp('(' + N + ')\\s*(?:個|位)?\\s*大(?:人)?\\s*[,，、+＋]?\\s*(' + N + ')\\s*(?:個|位)?\\s*(?:小孩|小朋友|兒童|孩子|嬰兒|寶寶|小)').exec(text);
+    if (m && (/行李|箱/.test(text.slice(Math.max(0, m.index - 5), m.index)) || /^(?:行李|皮箱|箱|件)/.test(text.slice(m.index + m[0].length)))){
+      // 「行李 2大1小」是行李箱，不是人數
+      if (result.lugBig == null) result.lugBig = String(pasteNum(m[1]));
+      if (result.lugSmall == null) result.lugSmall = String(pasteNum(m[2]));
+      m = null;
+    }
+    if (m && pasteNum(m[1]) && pasteNum(m[2])){
+      if (!result.pax) result.pax = String(pasteNum(m[1]) + pasteNum(m[2]));
+      if (!result.kids) result.kids = String(pasteNum(m[2]));
+    } else {
+      var mA = new RegExp('(' + N + ')\\s*(?:個|位)?\\s*大人').exec(text), mK = new RegExp('(' + N + ')\\s*(?:個|位)?(?:小孩|小朋友|兒童(?!座|安全|椅)|孩子|嬰兒(?![車座])|寶寶)').exec(text);
+      if (mA && pasteNum(mA[1])){ if (!result.pax) result.pax = String(pasteNum(mA[1]) + (mK ? pasteNum(mK[1]) : 0)); }
+      if (mK && pasteNum(mK[1]) && !result.kids) result.kids = String(pasteNum(mK[1]));
+      if (!result.pax){ m = new RegExp('(' + N + ')\\s*(?:位|個人|人)(?!座)').exec(text); if (m && pasteNum(m[1])) result.pax = String(pasteNum(m[1])); }
+    }
+    // 行李：大箱／小箱、「行李 兩」「行李2件」「兩件行李」
+    var mB = new RegExp('(' + N + ')\\s*(?:個|件|咖|卡)?\\s*大(?:行李|皮)?箱').exec(text) || new RegExp('大(?:行李|皮)?箱\\s*[：:x×*]?\\s*(' + N + ')').exec(text);
+    var mS = new RegExp('(' + N + ')\\s*(?:個|件|咖|卡)?\\s*小(?:行李|皮)?箱').exec(text) || new RegExp('小(?:行李|皮)?箱\\s*[：:x×*]?\\s*(' + N + ')').exec(text);
+    if (mB && pasteNum(mB[1]) && result.lugBig == null) result.lugBig = String(pasteNum(mB[1]));
+    if (mS && pasteNum(mS[1]) && result.lugSmall == null) result.lugSmall = String(pasteNum(mS[1]));
+    if (!result.luggageCount){
+      if (result.lugBig != null || result.lugSmall != null) result.luggageCount = String((+result.lugBig || 0) + (+result.lugSmall || 0));
+      else {
+        m = new RegExp('行李(?:箱)?(?:件數|數量|數|箱數)?\\s*[：:]?\\s*(' + N + ')(?![0-9０-９一二兩倆三四五六七八九十]|\\s*(?:吋|寸|公斤|kg|KG|cm|CM))').exec(text) ||
+          new RegExp('(' + N + ')\\s*(?:個|件|咖|卡)\\s*(?:大)?(?:行李|皮箱)').exec(text);
+        if (m && pasteNum(m[1])) result.luggageCount = String(pasteNum(m[1]));
+      }
+    }
+    // 推車
+    m = /推車|嬰兒車|娃娃車/.exec(text);
+    if (m && !pasteNeg(text, m.index) && !result.lugStroller){ var mn = new RegExp('(' + N + ')\\s*(?:台|輛|個|部)(?:嬰兒)?(?:手)?(?:推車|嬰兒車|娃娃車)').exec(text); result.lugStroller = String(mn && pasteNum(mn[1]) ? pasteNum(mn[1]) : 1); }
+    // 兒童座椅／加高座
+    var req = [];
+    m = /加高座|加高墊|增高座|增高墊|增高椅|墊高|booster/i.exec(text);
+    if (m && !pasteNeg(text, m.index)){ var nb = new RegExp('(' + N + ')\\s*(?:個|張|台)?\\s*(?:加高|增高|booster)', 'i').exec(text); req.push('加高座' + (nb && pasteNum(nb[1]) > 1 ? ' ' + pasteNum(nb[1]) + ' 個' : '')); }
+    m = /兒童座椅|安全座椅|兒童安全椅|兒童椅|汽座|嬰兒座椅|提籃/.exec(text);
+    if (m && !pasteNeg(text, m.index)){ result.seatChk = true; var ns = new RegExp('(' + N + ')\\s*(?:個|張|台)?(?:兒童座椅|安全座椅|兒童椅|汽座|嬰兒座椅|提籃)').exec(text) || new RegExp('(?:兒童座椅|安全座椅|兒童椅|汽座|嬰兒座椅|提籃)\\s*[x×*]?\\s*(' + N + ')\\s*(?:個|張|台)').exec(text); if (ns && pasteNum(ns[1]) > 1) req.push('兒童座椅 ' + pasteNum(ns[1]) + ' 個'); }
+    if (req.length) result.req = req.join('、');
+    return result;
+  }
+  // 客人訊息裡沒標「上車地址：」的縣市＋區（例如「台中市太平區」），找得到才回傳簡易地區
+  function pasteLooseArea(text){
+    var s = String(text || '').replace(/台/g, '臺'), best = null;
+    CITY_DISTRICTS.forEach(function(cd){
+      var city = cd[0].replace(/台/g, '臺'), i = s.indexOf(city);
+      while (i >= 0 && !best){
+        var rest = s.slice(i + city.length);
+        var d = cd[1].map(function(x){ return x.replace(/台/g, '臺'); }).find(function(x){ return rest.indexOf(x) === 0 || rest.indexOf(x.slice(0, -1)) === 0 && x.length > 2; });
+        if (d){ var line = String(text).slice(i).split(/\n/)[0]; best = { i: i, v: simplifyAddressArea(line) }; }
+        i = s.indexOf(city, i + 1);
+      }
+    });
+    return best ? best.v : '';
   }
 
   // whether parseFlightPasteText actually found anything usable — used to skip
@@ -6521,7 +6602,7 @@ button:disabled,.btn:disabled{cursor:default}
   // two trip blocks) so it doesn't turn into a blank extra leg
   function isMeaningfulParsedLeg(r){
     return !!(r && (r.flight || r.date || r.dep || r.arr || r.pickupTime ||
-      r.pax || r.luggageCount || r.pickupArea || r.dropoffArea || r.svc));
+      r.pax || r.luggageCount || r.pickupArea || r.dropoffArea || r.svc || r.kids || r.lugStroller || r.seatChk || r.req));
   }
 
   // 夜間加成以「上車時間」判斷（22:00–07:59），不是航班起降時間。
@@ -6650,6 +6731,7 @@ button:disabled,.btn:disabled{cursor:default}
         luggageCount: row.querySelector('.q-luggage').value,
         lugBig: row.querySelector('.q-lug-big') ? row.querySelector('.q-lug-big').value : '', lugSmall: row.querySelector('.q-lug-small') ? row.querySelector('.q-lug-small').value : '',
         kids: row.querySelector('.q-kids') ? row.querySelector('.q-kids').value : '', lugSnow: (row.querySelector('.q-lugsp-snow') || {}).value || '', lugBall: (row.querySelector('.q-lugsp-ball') || {}).value || '', lugStroller: (row.querySelector('.q-lugsp-stroller') || {}).value || '',
+        req: ((row.querySelector('.q-req') || {}).value || '').trim(),
         cnyChk: cnyChk, cnyAmt: cnyAmt,
         modelId: charter ? (row.querySelector('.q-c-model').value || '') : modelSel.value,
         hours: charter ? cHours : undefined, rate: charter ? cRate : undefined,
@@ -7075,8 +7157,8 @@ button:disabled,.btn:disabled{cursor:default}
       return { svcType: l.svc, date: l.date, pickupTime: l.pickupTime || (l.svc === '接機' ? '' : l.dep) || '', flightNo: l.flight, terminal: l.terminal,
         flightDepTime: l.dep || '', flightArrTime: l.arr || '', contactName: q.custName || q.custSourceName, contactPhone: q.custPhone, riderName: q.riderName || '', riderPhone: q.riderPhone || '',
         pickupAddr: sa(l.pickupArea), dropoffAddr: sa(l.dropoffArea), pickupFullAddr: l.pickupArea, dropoffFullAddr: l.dropoffArea,
-        extraStopChk: !!l.extraStopChk, extraStopAddr: l.extraStopAddr || '', pax: l.pax || '', luggageCount: l.luggageCount || '', lugBig: l.lugBig || '', lugSmall: l.lugSmall || '', luggageSize: lugText(l.lugBig, l.lugSmall),
-        note: [(src ? '[' + src.value + ']' : ''), l.modelLabel ? '車款 ' + l.modelLabel : '', q.quoteNo ? '報價 ' + q.quoteNo : ''].filter(Boolean).join(' '),
+        extraStopChk: !!l.extraStopChk, extraStopAddr: l.extraStopAddr || '', pax: l.pax || '', kids: l.kids || '', luggageCount: l.luggageCount || '', lugBig: l.lugBig || '', lugSmall: l.lugSmall || '', lugSnow: l.lugSnow || '', lugBall: l.lugBall || '', lugStroller: l.lugStroller || '', luggageSize: lugText(l.lugBig, l.lugSmall, lugSpOf(l)),
+        note: legNoteAdd([(src ? '[' + src.value + ']' : ''), l.modelLabel ? '車款 ' + l.modelLabel : '', q.quoteNo ? '報價 ' + q.quoteNo : ''].filter(Boolean).join(' ') + (+l.kids > 0 ? '｜小孩 ' + (+l.kids) + ' 位' : ''), l),
         custSourceName: q.custSourceName || q.custName, ibUid: q.ibUid || '', amount: typeof amts[i] === 'number' ? amts[i] : l.subtotal };
     });
   }
@@ -8090,7 +8172,7 @@ button:disabled,.btn:disabled{cursor:default}
     (q.legs || []).forEach(function(leg){
       addQuoteLegRow({
         svc: leg.svc, date: leg.date, dep: leg.dep, arr: leg.arr, pickupTime: leg.pickupTime, fixedPickup: !!leg.fixedPickup, flight: leg.flight, terminal: leg.terminal,
-        pickupArea: leg.pickupArea, dropoffArea: leg.dropoffArea, pickupPlace: leg.pickupPlace || '', dropoffPlace: leg.dropoffPlace || '', pax: leg.pax, luggageCount: leg.luggageCount, lugBig: leg.lugBig, lugSmall: leg.lugSmall, kids: leg.kids, lugSnow: leg.lugSnow, lugBall: leg.lugBall, lugStroller: leg.lugStroller,
+        pickupArea: leg.pickupArea, dropoffArea: leg.dropoffArea, pickupPlace: leg.pickupPlace || '', dropoffPlace: leg.dropoffPlace || '', pax: leg.pax, luggageCount: leg.luggageCount, lugBig: leg.lugBig, lugSmall: leg.lugSmall, kids: leg.kids, lugSnow: leg.lugSnow, lugBall: leg.lugBall, lugStroller: leg.lugStroller, req: leg.req || '',
         modelId: leg.modelId, base: leg.base, friendChk: !!leg.friendChk,
         airChk: leg.airChk, airAmt: leg.airAmt,
         nightChk: leg.nightChk, nightAmt: leg.nightAmt,
@@ -8153,8 +8235,8 @@ button:disabled,.btn:disabled{cursor:default}
   var AIR_IB = [];
   function airIbCh(uid){ return /^fb:/.test(uid) ? 'FB' : /^ig:/.test(uid) ? 'IG' : /^U[0-9a-f]{32}$/.test(uid) ? 'LINE' : ''; }
   function airIbAgo(t){ var m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.round(m / 60) + ' 小時前' : Math.round(m / 1440) + ' 天前'; }
-  function airIbText(u){ var d = (u.ab && u.ab.data) || {}, L = []; var a = [d.date || '', d.flight || '', d.time || '', d.place || '', d.pax ? d.pax + '人' : '', d.lug || ''].filter(Boolean).join(' '); if (a) L.push(a);
-    (u.texts || []).forEach(function(t){ if (t && !/^（.*）$/.test(t) && !/^#/.test(t) && L.indexOf(t) < 0) L.push(t); }); return L.join('\n'); }
+  function airIbText(u){ var d = (u.ab && u.ab.data) || {}, L = []; var a = [d.date || '', d.flight || '', d.time || '', d.place || '', d.pax ? (/^\d+$/.test(String(d.pax)) ? d.pax + '人' : d.pax) : '', d.lug ? (/行李|箱/.test(d.lug) ? d.lug : '行李 ' + d.lug) : ''].filter(Boolean).join(' '); if (a) L.push(a);
+    ((u.allTexts && u.allTexts.length) ? u.allTexts : (u.texts || [])).forEach(function(t){ t = String(t || '').replace(/\n\s*\n+/g, '\n').trim(); if (t && !/^（.*）$/.test(t) && !/^#/.test(t) && L.indexOf(t) < 0) L.push(t); }); return L.join('\n'); }   // 2026-12-16 整段當同一筆行程解析 (空行不拆成多筆)； 機器人另存客人說過的全部訊息 (allTexts)，沒有才用最近 5 則
   function airRecentModal(){ var m = document.getElementById('airRecentModal'); if (m) return m;
     m = document.createElement('div'); m.id = 'airRecentModal'; m.hidden = true; m.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(40,30,20,.45);overflow:auto;padding:24px 16px';
     m.innerHTML = '<div style="max-width:720px;margin:0 auto;background:var(--surface,#fff);color:inherit;border-radius:14px;padding:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:1.05rem">最近詢問（機場接送、包車）</b><button type="button" class="add-btn ghost" id="airRecentClose">關閉</button></div><div id="airRecentList"><p class="hint">讀取中…</p></div></div>';
@@ -9312,6 +9394,9 @@ button:disabled,.btn:disabled{cursor:default}
 
   // 報價 → 訂單：一鍵儲存報價、切到訂單／派車並帶入
   // ---------- 收現／月結報價自動成單 ----------
+  // 2026-12-16 Nicole：報價勾的兒童座椅、填的其他需求（加高座等）寫進訂單備註，司機才看得到；已寫過就不重複
+  function legNoteParts(leg){ var a = []; if (leg && leg.seatChk) a.push('兒童座椅'); if (leg && leg.req) a.push(String(leg.req).trim()); return a.filter(Boolean); }
+  function legNoteAdd(note, leg){ note = String(note || ''); legNoteParts(leg).forEach(function(p){ if (note.indexOf(p) < 0) note = note ? note + '｜' + p : p; }); return note; }
   function quoteBaseKey(no){ var m = /^Q-([A-Z0-9]{4})(?:-\d+)?$/i.exec(String(no || '').trim()); return m ? m[1].toUpperCase() : String(no || ''); }
   function orderFromQuoteLeg(q, i, prev){
     var leg = q.legs[i], amts = quoteLegPayableAmounts(q), amt = amts[i];
@@ -9327,6 +9412,7 @@ button:disabled,.btn:disabled{cursor:default}
     o.pickupFullAddr = leg.pickupArea || ''; o.dropoffFullAddr = leg.dropoffArea || '';
     o.extraStopChk = !!leg.extraStopChk; o.extraStopAddr = leg.extraStopAddr || ''; o.pax = leg.pax || ''; o.luggageCount = leg.luggageCount || ''; o.lugBig = leg.lugBig || ''; o.lugSmall = leg.lugSmall || ''; o.kids = leg.kids || ''; o.lugSnow = leg.lugSnow || ''; o.lugBall = leg.lugBall || ''; o.lugStroller = leg.lugStroller || ''; if (lugText(leg.lugBig, leg.lugSmall, lugSpOf(leg))) o.luggageSize = lugText(leg.lugBig, leg.lugSmall, lugSpOf(leg));
     if (+leg.kids > 0 && !/小孩/.test(o.note || '')) o.note = ('小孩 ' + (+leg.kids) + ' 位' + (o.note ? '｜' + o.note : ''));   /* 2026-11-11 機器人行程訊息讀備註，小孩人數寫進備註司機才看得到 */
+    o.note = legNoteAdd(o.note, leg);   /* 2026-12-16 兒童座椅、其他需求也要進訂單 */
     o.amount = amt; o.paymentMethod = q.cashPay ? 'cash' : 'noSign'; o.rcptReq = q.rcptReq || ''; if (q.rcptReq === 'paper') o.paperRcpt = true;
     o.quoteNo = q.quoteNo || ''; o.quoteLeg = i; o.autoFromQuote = true;
     o.lang = q.lang || o.lang || '';
@@ -9447,8 +9533,12 @@ button:disabled,.btn:disabled{cursor:default}
       if (leg.pickupArea) els.dPickupFullAddr.value = leg.pickupArea;
       if (leg.dropoffArea) els.dDropoffFullAddr.value = leg.dropoffArea;
       if (leg.pax) els.dPax.value = leg.pax;
+      if (document.getElementById('dKids')) document.getElementById('dKids').value = leg.kids || '';
+      LUG_SP.forEach(function(k){ var e = document.getElementById('dLugSp_' + k[0]); if (e) e.value = lugSpOf(leg)[k[0]] || ''; });
       els.dLuggageCount.value = (leg.luggageCount != null && leg.luggageCount !== '') ? leg.luggageCount : '';
       setDispatchLug(leg.lugBig, leg.lugSmall);
+      (function(){ var mine = legNoteParts(leg), others = []; (q.legs || []).forEach(function(l, i){ if (i !== legIdx) others = others.concat(legNoteParts(l)); });   // 2026-12-16 兒童座椅、其他需求帶進備註；上一段的不留到這一段
+        els.dNote.value = legNoteAdd(String(els.dNote.value || '').split('｜').filter(function(x){ x = x.trim(); return x && !(others.indexOf(x) >= 0 && mine.indexOf(x) < 0); }).join('｜'), leg); })();
       // 訂單金額要帶「這一段行程實際該收的金額」，不是折扣前的小計：
       // 來回優惠等 95 折與營業稅依各段小計比例分攤；指定 eSIM 的 NT$30 整張報價只
       // 折一次，固定算在報價的第一段行程上。各段加總一定等於報價的總金額。
