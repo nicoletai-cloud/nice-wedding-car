@@ -1591,6 +1591,18 @@ button:disabled,.btn:disabled{cursor:default}
             </div>
           </div>
         </div>
+        <!-- 2026-12-19 Nicole：接單大廳（像 Uber：勾選的行程放上平台，司機依空檔自己喊單；你在「訂單／派車」點名字確認才成立） -->
+        <div class="card" id="fdLobbyCard">
+          <h2><span class="dot"></span>📣 接單大廳</h2>
+          <p class="hint">勾好上面的行程和派單金額，按「開放」就放上司機的接單大廳。先給第 1 順位司機，每輪等 2 小時（用車 3 天內 30 分鐘），都不接才換下一順位。司機按接單後你會收到通知，在「訂單／派車」點名字、按儲存才算派車。Vincent 的、你自己要跑的不要開放。</p>
+          <div class="field">
+            <label for="fdLobbyCar">車款（司機車卡要符合才看得到；例 Model Y，多個用 / 分開；空白＝不限）</label>
+            <input type="text" id="fdLobbyCar" placeholder="例：Model Y">
+          </div>
+          <div class="actions"><button type="button" class="primary" id="fdLobbyOpen">📣 開放勾選的行程</button><button type="button" class="secondary" id="fdLobbyClose">收回勾選的行程</button></div>
+          <div class="status" id="fdLobbyMsg"></div>
+          <div id="fdLobbyList" style="margin-top:8px"></div>
+        </div>
       </div>
 
       <!-- RIGHT: PREVIEW -->
@@ -3564,7 +3576,7 @@ button:disabled,.btn:disabled{cursor:default}
       if (editingOrderId){ var eo = recentOrders.find(function(o){ return o.id === editingOrderId; }); if (eo && !eo.driverName) foc = [editingOrderId]; }
       else if (currentQuoteId){ var cq = recentQuotes.find(function(q){ return q.id === currentQuoteId; }); if (cq && !quoteHasOrder(cq)) foc = (cq.legs || []).map(function(l, i){ return 'ql_' + cq.id + '_' + i; }); }
       if (foc.length && foc.join() !== fdFocusKey){ fdSel = foc.slice(); fdFocus = true; fdFocusKey = foc.join(); }
-      renderFindDriverDoc(); }
+      renderFindDriverDoc(); try { renderLobbyList(); fetchClaims(); } catch(e){} }
     if (name === 'dispatch') { renderClaimBox(); fetchClaims(); try { quoteOnDispatchTab(); } catch(e){} }
     if (name === 'cal') { try { renderCal(); } catch(e){} }
     if (name === 'quote') { try { orderQuoteOnTab(); } catch(e){} }
@@ -3781,12 +3793,18 @@ button:disabled,.btn:disabled{cursor:default}
     if (b.bound){
       return '<div class="li-sub">司機提醒：<b>已綁定</b>' + (b.disp ? '（LINE：' + escapeHtml(b.disp) + '）' : '') +
         '　<button type="button" class="tag" data-drv-test="' + escapeHtml(d.name) + '">傳測試訊息</button>' +
-        '　<button type="button" class="tag" data-drv-reset="' + escapeHtml(d.name) + '">重設綁定</button></div>' + drvBankHtml(d);
+        '　<button type="button" class="tag" data-drv-reset="' + escapeHtml(d.name) + '">重設綁定</button></div>' +
+        /* 2026-12-19 Nicole：接單大廳順位（第 1 順位先看到新單） */
+        '<div class="li-sub">接單大廳：<select data-drv-tier="' + escapeHtml(d.name) + '" style="width:auto;min-height:0;padding:2px 6px">' + [1, 2, 3].map(function(t){ return '<option value="' + t + '"' + (+(b.tier || 2) === t ? ' selected' : '') + '>第 ' + t + ' 順位</option>'; }).join('') + '</select></div>' + drvBankHtml(d);
     }
     return '<div class="li-sub">司機提醒：未綁定　司機傳「綁定」就會自己建檔　備用綁定碼 ' + escapeHtml(b.code) +
       '　<button type="button" class="tag" data-drv-copy="' + escapeHtml(d.name) + '">複製邀請文字</button></div>';
   }
   // 匯款帳號只從機器人讀到記憶體顯示，不存進這台裝置
+  document.addEventListener('change', function(e){
+    var t = e.target && e.target.getAttribute && e.target.getAttribute('data-drv-tier'); if (!t) return;
+    syncDriverBindings(true, { drvTier: { name: t, tier: +e.target.value } });
+  });
   function drvBankText(bk){ return bk && bk.acct ? [bk.bank, bk.acct, bk.holder ? '戶名 ' + bk.holder : ''].filter(Boolean).join('　') : ''; }
   function drvBankHtml(d){
     var b = drvBind[d.name], t = drvBankText(b && b.bank);
@@ -4917,9 +4935,55 @@ button:disabled,.btn:disabled{cursor:default}
     var cfg = botConfig();
     if (!cfg) return Promise.resolve();
     return botCheckReady(cfg).then(function(){ return botPost(cfg, { action: 'airClaims' }); })
-      .then(function(j){ claimList = j.claims || []; renderClaimBox(); })
+      .then(function(j){ claimList = j.claims || []; renderClaimBox(); try { renderLobbyList(); } catch(e){} })
       .catch(function(){});
   }
+  /* ---------- 2026-12-19 Nicole：接單大廳（GAS airClaimCode 帶 open/car/t/pay；司機從司機回報平台車卡選單 ?p=jobs 看） ---------- */
+  function lobbySend(open){
+    var st = document.getElementById('fdLobbyMsg'), cfg = botConfig();
+    if (!cfg){ setDispatchStatus(st, '還沒連線機器人', 'err'); return; }
+    var legs = wantedFindDriverLegs();
+    if (!legs.length){ setDispatchStatus(st, '請先在上面勾要開放的行程', 'err'); return; }
+    if (legs.length > 6){ setDispatchStatus(st, '一次最多 6 趟，請分批', 'err'); return; }
+    var car = String((document.getElementById('fdLobbyCar') || {}).value || '').trim();
+    var amountVal = (els.fdAmount && els.fdAmount.value !== '') ? Number(els.fdAmount.value) : null;
+    if (open && amountVal == null){ setDispatchStatus(st, '請先填派單金額，司機才看得到酬勞', 'err'); return; }
+    var items = legs.map(function(x){
+      var t = x.order.pickupTime || (x.svc === '接機' ? (x.order.flightArrTime || '') : '');
+      return { ref: x.ref, date: x.order.date || '', svc: x.svc, sum: buildFindDriverLegLine(x.order, x.svc, '', null), open: !!open, car: car, t: t, pay: amountVal };
+    });
+    setDispatchStatus(st, open ? '開放中…' : '收回中…', 'ok');
+    botCheckReady(cfg).then(function(){ return botPost(cfg, { action: 'airClaimCode', items: items }); }).then(function(j){
+      Object.keys(j.codes || {}).forEach(function(k){ claimCodes[k] = j.codes[k]; });
+      safeSet(CLAIM_CODES_KEY, JSON.stringify(claimCodes));
+      setDispatchStatus(st, (open ? '已開放 ' : '已收回 ') + items.length + ' 趟' + (open ? '，第 1 順位司機現在就看得到' : ''), 'ok');
+      return fetchClaims();
+    }).catch(function(e){ setDispatchStatus(st, (open ? '開放' : '收回') + '失敗：' + (e && e.message ? e.message : e), 'err'); });
+  }
+  function renderLobbyList(){
+    var box = document.getElementById('fdLobbyList'); if (!box) return;
+    var L = (claimList || []).filter(function(c){ return c && c.open && c.live; });
+    if (!L.length){ box.innerHTML = '<p class="hint">目前大廳沒有開放中的行程</p>'; return; }
+    box.innerHTML = '<div class="hint" style="font-weight:600">大廳開放中（' + L.length + ' 趟）</div>' + L.map(function(c){
+      var who = (c.claims || []).map(function(x){ return x.name; });
+      return '<div class="list-row"><div class="li-main"><div class="li-name">單號 ' + escapeHtml(c.code) + '　' + escapeHtml(c.sum || '') + '</div>' +
+        '<div class="li-sub">' + (c.car ? '車款 ' + escapeHtml(c.car) + '　' : '') + (c.pay != null ? '$' + fmtNum(c.pay) + '　' : '') + '目前開放到第 ' + (c.lv || 1) + ' 順位' +
+        (who.length ? '　🙋 喊單：' + escapeHtml(who.join('、')) : '') + ((c.pass || []).length ? '　不接：' + escapeHtml(c.pass.join('、')) : '') + '</div></div>' +
+        '<button type="button" class="tag" data-lobby-close="' + escapeHtml(c.ref) + '">收回</button></div>';
+    }).join('');
+  }
+  (function(){
+    var o = document.getElementById('fdLobbyOpen'), c = document.getElementById('fdLobbyClose');
+    if (o) o.addEventListener('click', function(){ lobbySend(true); });
+    if (c) c.addEventListener('click', function(){ lobbySend(false); });
+    document.addEventListener('click', function(e){
+      var b = e.target && e.target.closest ? e.target.closest('[data-lobby-close]') : null; if (!b) return;
+      var ref = b.getAttribute('data-lobby-close'), cfg = botConfig(), cl = (claimList || []).find(function(x){ return x.ref === ref; }); if (!cfg || !cl) return;
+      b.disabled = true;
+      botCheckReady(cfg).then(function(){ return botPost(cfg, { action: 'airClaimCode', items: [{ ref: ref, date: cl.date, svc: cl.svc, sum: cl.sum, open: false }] }); })
+        .then(fetchClaims).catch(function(err){ b.disabled = false; setDispatchStatus(document.getElementById('fdLobbyMsg'), '收回失敗：' + (err && err.message ? err.message : err), 'err'); });
+    });
+  })();
   function renderClaimBox(){
     var box = document.getElementById('dClaimBox');
     if (!box) return;
