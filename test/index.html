@@ -1589,6 +1589,7 @@ button:disabled,.btn:disabled{cursor:default}
               <button type="button" class="chip fd-amt-chip" data-amt="1200">$1200</button>
               <button type="button" class="chip fd-amt-chip" data-amt="1500">$1500</button>
             </div>
+            <div id="fdAmtPer" hidden style="margin-top:10px"></div>
           </div>
         </div>
         <!-- 2026-12-19 Nicole：接單大廳（像 Uber：勾選的行程放上平台，司機依空檔自己喊單；你在「訂單／派車」點名字確認才成立） -->
@@ -4753,7 +4754,7 @@ button:disabled,.btn:disabled{cursor:default}
 
     // 兩個方向都勾選時，兩行照日期先後排序（通常送機在前、接機在後，但日期
     // 才是準確依據，避免固定順序在少數狀況下排反）
-    var entries = wantedFindDriverLegs().map(function(x){ return { date: (x.order.date || '') + ' ' + (x.order.pickupTime || ''), line: buildFindDriverLegLine(x.order, x.svc, carStr, amountVal), code: fdCodeFor(x.order) }; });
+    var entries = wantedFindDriverLegs().map(function(x){ var per = fdAmtById[x.order.id]; return { date: (x.order.date || '') + ' ' + (x.order.pickupTime || ''), line: buildFindDriverLegLine(x.order, x.svc, carStr, (per != null && per !== '') ? Number(per) : amountVal), code: fdCodeFor(x.order) }; });
     entries.sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
     wantArrival = false; wantDeparture = false;
     if (wantArrival){
@@ -4792,8 +4793,28 @@ button:disabled,.btn:disabled{cursor:default}
     renderFindDriverOrderSelect(els.fdDepartureOrderSelect, ['送機', '接送']);
   }
 
+  // 2026-12-21 nTai：勾多趟一起發時，每一趟可以填不同車資；沒填的趟次用上面的「派單金額」
+  var fdAmtById = {}, fdAmtPerKey = '';
+  function renderFdAmtPer(){
+    var box = document.getElementById('fdAmtPer'); if (!box) return;
+    var legs = wantedFindDriverLegs();
+    if (legs.length < 2){ box.hidden = true; box.innerHTML = ''; fdAmtPerKey = ''; return; }
+    var key = legs.map(function(x){ return x.order.id; }).join(',');
+    box.hidden = false;
+    if (key === fdAmtPerKey) return;   // 同樣的趟次不重畫，打字時游標才不會跑掉
+    fdAmtPerKey = key;
+    box.innerHTML = '<label style="display:block;margin-bottom:4px">每趟車資（不同才填；空白用上面的派單金額）</label>' + legs.map(function(x){
+      var o = x.order, v = fdAmtById[o.id];
+      var lb = (o.code ? '〔' + o.code + '〕' : (o.quoteNo ? o.quoteNo + ' ' : '')) + fmtMD(o.date) + ' ' + (o.pickupTime || '') + ' ' + (o.svcType || '') + (o.legCount > 1 ? ' ' + String.fromCharCode(64 + o.legNo) + ' 車' : '');
+      return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="flex:1;min-width:0">' + escapeHtml(lb) + '</span><input type="number" min="0" data-fdamt="' + escapeHtml(o.id) + '" value="' + (v != null ? escapeHtml(String(v)) : '') + '" placeholder="同上" style="width:110px;margin:0"></div>';
+    }).join('');
+    box.querySelectorAll('[data-fdamt]').forEach(function(inp){
+      inp.addEventListener('input', function(){ fdAmtById[inp.getAttribute('data-fdamt')] = inp.value; renderFindDriverDoc(); });
+    });
+  }
   function renderFindDriverDoc(){
     try { renderFdList(); } catch(e){}
+    try { renderFdAmtPer(); } catch(e){}
     if (!els.findDriverPreviewBody) return;
     els.findDriverPreviewBody.textContent = buildFindDriverText();
   }
