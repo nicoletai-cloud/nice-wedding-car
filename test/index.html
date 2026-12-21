@@ -4644,6 +4644,9 @@ button:disabled,.btn:disabled{cursor:default}
       custSourceName: q.custSourceName,
       contactName: q.custName,
       quoteNo: q.quoteNo || '',
+      legNo: idx + 1,
+      legCount: (q.legs || []).length,
+      carLabel: leg.modelLabel || '',
       savedAt: q.savedAt
     };
   }
@@ -4862,7 +4865,7 @@ button:disabled,.btn:disabled{cursor:default}
   function fdLabel(o){
     var isQ = /^ql_/.test(o.id);
     var area = shortAreaForFindDriver(o.svcType === '接機' ? (o.dropoffAddr || o.dropoffFullAddr || '') : (o.pickupAddr || o.pickupFullAddr || ''));
-    return (o.formalNo ? o.formalNo + ' ' : (o.quoteNo ? o.quoteNo + ' ' : '')) + (o.code ? '〔' + o.code + '〕' : '') + fmtMD(o.date) + ' ' + (o.pickupTime || '') + ' ' + (o.svcType || '') + (area ? ' ' + area : '') + '｜' + (o.contactName || o.custSourceName || '') + (isQ ? '（報價中）' : '');
+    return (o.formalNo ? o.formalNo + ' ' : (o.quoteNo ? o.quoteNo + ' ' : '')) + (o.code ? '〔' + o.code + '〕' : '') + fmtMD(o.date) + ' ' + (o.pickupTime || '') + ' ' + (o.svcType || '') + (area ? ' ' + area : '') + '｜' + (o.contactName || o.custSourceName || '') + (isQ ? '（報價中' + (o.legCount > 1 ? '・第 ' + o.legNo + '/' + o.legCount + ' 段' : '') + (o.carLabel ? '・' + o.carLabel : '') + '）' : '');   // 2026-12-21 nTai：同一份報價多台車/去回程會列多行，標段數和車款才不像重複
   }
   function renderFdList(){
     var box = document.getElementById('fdList'); if (!box) return;
