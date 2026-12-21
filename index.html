@@ -4629,6 +4629,8 @@ button:disabled,.btn:disabled{cursor:default}
       quoteNo: q.quoteNo || '',
       legNo: idx + 1,
       legCount: (q.legs || []).length,
+      extraStopChk: !!leg.extraStopChk,
+      extraStopAddr: leg.extraStopAddr || '',
       savedAt: q.savedAt
     };
   }
@@ -4682,6 +4684,11 @@ button:disabled,.btn:disabled{cursor:default}
     var m = /^([^0-9０-９巷弄號]{1,10}?(?:大道|路|街)(?:[一二三四五六七八九十]+段)?)/.exec(rest);
     return (area || '') + (m ? m[1] : '');
   }
+  /* 2026-12-21 nTai：有加點的單，找司機要列出所有上下車點（例：大安敦化南路二段+中山雙城街送機） */
+  function fdExtraRoads(o){
+    if (!o || !o.extraStopChk) return [];
+    return String(o.extraStopAddr || '').split(/\n+/).map(function(x){ x = x.trim(); return x ? (fdAreaRoad(x) || shortAreaForFindDriver(x)) : ''; }).filter(Boolean);
+  }
   function buildFindDriverLegLine(order, direction, carStr, amountVal){
     var o = order || {};
     var dateStr = fmtMD(o.date || '');
@@ -4698,14 +4705,17 @@ button:disabled,.btn:disabled{cursor:default}
     var svcArea;
     // 司機要知道在哪條路才能算距離：一律寫到「鄉鎮區＋路名」（例：接機大安信義路三段、北投光明路送機）
     var pRoad = fdAreaRoad(o.pickupFullAddr || o.pickupAddr || '') || pickupArea, dRoad = fdAreaRoad(o.dropoffFullAddr || o.dropoffAddr || '') || dropoffArea;
+    var exRoads = fdExtraRoads(o);
     if (direction === '接機'){
-      svcArea = dRoad ? ('接機' + dRoad) : '接機';
+      var dList = exRoads.concat(dRoad ? [dRoad] : []).join('+');
+      svcArea = dList ? ('接機' + dList) : '接機';
     } else if (direction === '送機'){
-      svcArea = pRoad ? (pRoad + '送機') : '送機';
+      var pList = (pRoad ? [pRoad] : []).concat(exRoads).join('+');
+      svcArea = pList ? (pList + '送機') : '送機';
     } else {
       // 非機場（接送／包車／其他）：寫「北投光明路-中壢環西路二段」，鄉鎮區＋路名（Nicole 2026-10-13）
       var pr = fdAreaRoad(o.pickupFullAddr || o.pickupAddr || ''), dr = fdAreaRoad(o.dropoffFullAddr || o.dropoffAddr || '');
-      svcArea = [pr, dr].filter(Boolean).join('-') + (direction === '包車' ? ' 包車' : '');
+      svcArea = [pr].concat(exRoads, [dr]).filter(Boolean).join('-') + (direction === '包車' ? ' 包車' : '');
       svcArea = svcArea.trim() || direction;
     }
     var parts = [];
