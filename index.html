@@ -4626,6 +4626,8 @@ button:disabled,.btn:disabled{cursor:default}
       custSourceName: q.custSourceName,
       contactName: q.custName,
       quoteNo: q.quoteNo || '',
+      legNo: idx + 1,
+      legCount: (q.legs || []).length,
       savedAt: q.savedAt
     };
   }
@@ -4844,7 +4846,7 @@ button:disabled,.btn:disabled{cursor:default}
   function fdLabel(o){
     var isQ = /^ql_/.test(o.id);
     var area = shortAreaForFindDriver(o.svcType === '接機' ? (o.dropoffAddr || o.dropoffFullAddr || '') : (o.pickupAddr || o.pickupFullAddr || ''));
-    return (o.formalNo ? o.formalNo + ' ' : (o.quoteNo ? o.quoteNo + ' ' : '')) + (o.code ? '〔' + o.code + '〕' : '') + fmtMD(o.date) + ' ' + (o.pickupTime || '') + ' ' + (o.svcType || '') + (area ? ' ' + area : '') + '｜' + (o.contactName || o.custSourceName || '') + (isQ ? '（報價中）' : '');
+    return (o.formalNo ? o.formalNo + ' ' : (o.quoteNo ? o.quoteNo + ' ' : '')) + (o.code ? '〔' + o.code + '〕' : '') + fmtMD(o.date) + ' ' + (o.pickupTime || '') + ' ' + (o.svcType || '') + (area ? ' ' + area : '') + '｜' + (o.contactName || o.custSourceName || '') + (isQ ? '（報價中' + (o.legCount > 1 ? '・' + String.fromCharCode(64 + o.legNo) + ' 車' : '') + '）' : '');   // 2026-12-21 nTai：同一份報價多台車/多段會列多行，寫 A 車、B 車才不像重複
   }
   function renderFdList(){
     var box = document.getElementById('fdList'); if (!box) return;
