@@ -4842,11 +4842,21 @@ button:disabled,.btn:disabled{cursor:default}
   // ---------- 找司機：勾選要找的行程（所有還沒派司機的訂單＋還沒成單的報價段） ----------
   var fdSel = [], fdType = '', fdFocus = false, fdFocusKey = '';
   function fdDir(o){ return o.svcType === '接機' ? '接機' : o.svcType === '送機' ? '送機' : (o.svcType || '其他'); }
+  // 2026-12-21 nTai：找司機不顯示已經結束的行程 → 今天的單，上車時間 (接機沒填就看航班抵達) 已過就不列
+  function fdEnded(o){
+    var t = todayStr(), d = String((o && o.date) || '');
+    if (d < t) return true;
+    if (d > t) return false;
+    var m = /(\d{1,2}):(\d{2})/.exec(String(o.pickupTime || o.flightArrTime || ''));
+    if (!m) return false;
+    var now = new Date();
+    return (+m[1]) * 60 + (+m[2]) <= now.getHours() * 60 + now.getMinutes();
+  }
   function fdCandidates(){
     var t = todayStr();
-    var orders = recentOrders.filter(function(o){ return o && !o.driverName && !isWebCancelled(o) && (o.date || '') >= t; });
+    var orders = recentOrders.filter(function(o){ return o && !o.driverName && !isWebCancelled(o) && (o.date || '') >= t && !fdEnded(o); });
     var quoteLegs = [];
-    recentQuotes.forEach(function(q){ if (!q || q.lost || quoteHasOrder(q)) return; (q.legs || []).forEach(function(leg, idx){ if ((leg.date || '') >= t) quoteLegs.push(quoteLegToFindDriverOrder(q, leg, idx)); }); });
+    recentQuotes.forEach(function(q){ if (!q || q.lost || quoteHasOrder(q)) return; (q.legs || []).forEach(function(leg, idx){ if ((leg.date || '') >= t){ var lo = quoteLegToFindDriverOrder(q, leg, idx); if (!fdEnded(lo)) quoteLegs.push(lo); } }); });
     return orders.concat(quoteLegs).sort(function(a, b){ return String(a.date || '').localeCompare(String(b.date || '')) || String(a.pickupTime || '').localeCompare(String(b.pickupTime || '')); });
   }
   function fdLabel(o){
