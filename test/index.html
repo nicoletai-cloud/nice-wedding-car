@@ -8100,11 +8100,48 @@ button:disabled,.btn:disabled{cursor:default}
     return recentOrders.some(function(o){
       if (!o || isWebCancelled(o)) return false;
       if (no && o.quoteNo === no) return true;
+      if (orderLinksQuote(o, q)) return true;   // 2026-12-21 nTai：訂單改了日期也認得出是同一張報價
       if (!d || o.date !== d) return false;
       var on = String(o.custSourceName || o.contactName || '').trim().toLowerCase(), op = String(o.contactPhone || '').replace(/\D/g, '');
       if (ph && op) return ph === op;
       return !!(nm && on && (on === nm || on.indexOf(nm) >= 0 || nm.indexOf(on) >= 0));
     });
+  }
+
+  // 2026-12-21 nTai：報價和訂單連在一起。訂單記著報價編號／報價 id／找司機代碼，就算訂單改了日期時間也找得到原報價
+  function orderLinksQuote(o, q){
+    if (!o || !q) return false;
+    if (o.quoteId && o.quoteId === q.id) return true;
+    if (o.quoteNo && q.quoteNo && quoteBaseKey(o.quoteNo) === quoteBaseKey(q.quoteNo)) return true;
+    if (o.code && q.fdCodes) return Object.keys(q.fdCodes).some(function(k){ return q.fdCodes[k] === o.code; });
+    return false;
+  }
+  function orderQuoteLink(o){
+    if (!o) return null;
+    var q = recentQuotes.filter(function(x){ return x && orderLinksQuote(o, x); }).sort(function(a, b){ return String(b.savedAt || '').localeCompare(String(a.savedAt || '')); })[0];
+    if (!q) return null;
+    var legs = q.legs || [], i = -1;
+    if (typeof o.quoteLeg === 'number' && legs[o.quoteLeg]) i = o.quoteLeg;
+    if (i < 0 && o.code && q.fdCodes) Object.keys(q.fdCodes).forEach(function(k){ if (i < 0 && q.fdCodes[k] === o.code && legs[+k]) i = +k; });
+    if (i < 0 && legs.length === 1) i = 0;
+    return { q: q, i: i };
+  }
+  // 訂單改日期／時間／航班 → 原報價那一段跟著改（報價編號不變），找司機和報價清單就不會還顯示舊時間
+  function syncQuoteFromOrder(o){
+    try {
+      var L = orderQuoteLink(o); if (!L || L.i < 0) return false;
+      var leg = L.q.legs[L.i], ch = false;
+      function set(k, v){ if (v && leg[k] !== v){ leg[k] = v; ch = true; } }
+      set('date', o.date);
+      set('flight', o.flightNo);
+      set('dep', o.flightDepTime);
+      set('arr', o.flightArrTime);
+      if (o.pickupTime && o.pickupTime !== (leg.pickupTime || leg.dep || leg.arr || '')){ leg.pickupTime = o.pickupTime; ch = true; }
+      if (!ch) return false;
+      L.q.savedAt = new Date().toISOString();
+      saveRecentQuotesList();
+      return true;
+    } catch (e){ return false; }
   }
 
   function fmtSavedAt(iso){
@@ -8841,7 +8878,7 @@ button:disabled,.btn:disabled{cursor:default}
           }
         }
         redispatchConfirmed = false;
-        o.id = editingOrderId; carryOrderFlags(prevO, o); noteDriverChange(prevO, o); recentOrders[idx] = o; updated = true;
+        o.id = editingOrderId; carryOrderFlags(prevO, o); noteDriverChange(prevO, o); if (prevO.quoteId && !o.quoteId) o.quoteId = prevO.quoteId; recentOrders[idx] = o; updated = true;
       }
     }
     // 同一張報價已經轉過訂單（例如另一台裝置轉過）：更新原本那筆，不另外多一筆
@@ -8856,6 +8893,7 @@ button:disabled,.btn:disabled{cursor:default}
       editingOrderId = null;
     }
     saveRecentOrdersList();
+    if (syncQuoteFromOrder(o)){ try { renderRecentQuotesList(); } catch (e){} }   // 2026-12-21 nTai：訂單改時間，報價跟著改
     var learnedAddress = false;
     if (o.isKnownCustomer){
       var kc = upsertKnownCustomer({ source: o.custSource, sourceName: o.custSourceName, name: o.contactName, phone: o.contactPhone, phone2: o.contactPhone2, note: o.custNote, anon: o.anon, anonTitle: o.anonTitle });
@@ -9936,7 +9974,8 @@ button:disabled,.btn:disabled{cursor:default}
   }
   function markQuotes(ids, fn){
     var n = 0;
-    recentQuotes.forEach(function(q){ if (ids.indexOf(q.id) !== -1){ fn(q); n++; } });
+    var at = new Date().toISOString();   // 2026-12-21 更新存檔時間，同步時才不會被別台裝置的舊版蓋掉（失單標記不見）
+    recentQuotes.forEach(function(q){ if (ids.indexOf(q.id) !== -1){ fn(q); q.savedAt = at; n++; } });
     if (n){ saveRecentQuotesList(); renderRecentQuotesList(); doFullSync(true); renderTodoBadge(); }
     return n;
   }
