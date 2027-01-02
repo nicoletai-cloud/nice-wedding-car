@@ -6912,7 +6912,18 @@ button:disabled,.btn:disabled{cursor:default}
       : '利潤 NT$ ' + fmtNum(profit) + '　⚠️ 未達門檻（至少 NT$ ' + ESIM_MIN_PROFIT + '），不適用 eSIM 折扣，請客服確認';
   }
 
+  // 2027-01-03 nTai：空格比照 Apple 台灣官網：中文和英文、中文和數字之間空一格；數字、英文、算式符號之間不空。
+  // 網址不動；只套用中文報價，英文、日文不變。
+  function spZh(t){
+    return String(t||'').split(/(https?:\/\/[^\s\u3000-\u9fff\uff00-\uffef]+)/).map((s,i)=>i%2?s:s
+      .replace(/([\u3400-\u9fff])(?=[A-Za-z0-9$])/g,'$1 ').replace(/([A-Za-z0-9%])(?=[\u3400-\u9fff])/g,'$1 ')
+      .replace(/ *([=×]) */g,'$1').replace(/(\d) x (?=\d)/g,'$1x')).join('');
+  }
   function buildQuoteText(){
+    var t = buildQuoteText0();
+    return String(currentQuoteLang || 'zh').indexOf('zh') === 0 ? spZh(t) : t;
+  }
+  function buildQuoteText0(){
     var L = ql();
     var legs = readQuoteLegs();
     var lines = [];
@@ -10828,7 +10839,8 @@ button:disabled,.btn:disabled{cursor:default}
     return legs;
   }
 
-  function buildCharterQuoteText(){
+  function buildCharterQuoteText(){ return spZh(buildCharterQuoteText0()); }
+  function buildCharterQuoteText0(){
     var legs = readCharterLegs();
     var lines = [];
     var rawTotal = 0;
